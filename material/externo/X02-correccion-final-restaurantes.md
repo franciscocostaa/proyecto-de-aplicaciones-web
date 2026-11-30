@@ -1,0 +1,22 @@
+---
+area: "[[University - ITBA|ITBA]]"
+project: "[[72.38 - Proyecto de Aplicaciones Web|PAW]]"
+---
+- La entrega se hace fuera de horario.
+- La aplicación deployada no funciona en forma correcta, es imposible probarla integramente.
+- No usan cache no condicional para assets estáticos. **Esto es pedido por enunciado**
+- Las imágenes estáticas no usan cache busting. **Esto es pedido por enunciado**
+- Obtengo un 500 al buscar
+- No se puede refrescar la aplicación. Por tanto es imposible crear un bookmark o compartir un link. **Esto es un error grave**
+- No manejan correctamente el tener un token inválido.
+- Las imágenes de la carátula no cargan
+- Las imágenes de base no usan cache condicional.
+- El login se hace con un OPTIONS a la raíz, pero semánticamente sería más correcto usar un HEAD en todo caso.
+- No me puedo registrar, el POST a `/users` retorna un 401
+- La app no buildea con `mvn clean package` como pide el enunciado. **Esto es un error grave**
+- No hay tests de frontend. **Esto es pedido por enunciado**
+- Responden al login con un header Authorization, con lo que usan un header standard en una aplicación no standard.
+- El API call `POST /users/{id}/favorites/{restaurantId}`, debiera ser un `PUT` realmente, ya que crea o reemplaza en la URN dada.
+- Los DTOs tienen uris para permitir implementar HATEOAS (ie: el `UserDto` tiene una URL para restaurantes favoritos), pero la misma nunca se popula, por lo que en la práctica no existe. **Esto es un error grave**
+- Las imágenes guardadas en base debieran usar cache condicional (via un etag) para minimizar las transferencias. Jersey tiene soporte nativo para esto. **Esto es un error grave**
+- Los usos de `PATCH` debieran ser análogos a `PUT`, es decir, recibiendo en el body el json del objeto a modificar. La diferencia es que no reemplaza, sólo actualiza los valores presentes, dejando sin modificar los ignorados.

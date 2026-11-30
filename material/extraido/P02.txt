@@ -1,0 +1,541 @@
+FUENTE: P02
+TITULO: REST y HATEOAS: diseño de APIs
+ORIGINAL: material/catedra/practica/P02-rest-hateoas.pdf
+PAGINAS: 19
+
+===== PAGINA 1 =====
+
+REST & HATEOAS
+                        DISEÑO DE APIS
+
+
+
+
+      Principios aplicados sobre la Pet Store API
+Recursos como sustantivos     Hipermedia   HTTP semántico
+
+===== PAGINA 2 =====
+
+REST — EL PROBLEMA
+
+La Pet Store original — ¿qué tienen en común estas
+URLs?
+    GET   /pet/findByStatus?status=available
+
+
+
+    GET   /pet/findByTags?tags=indoor
+
+
+
+   POST   /pet/{petId}/uploadImage
+
+
+
+    GET   /user/login
+
+
+
+   POST   /user/createWithList
+
+
+
+                     Todas son válidas técnicamente. ¿Cuál es el problema?
+
+===== PAGINA 3 =====
+
+REST — PRINCIPIO 1
+
+Las URLs identifican recursos, no acciones
+✗ Verbos en la URL                                                   ✓ Sustantivos — recursos
+    GET /pet/findByStatus?status=available                                  GET /pets?status=available
+
+
+
+
+    GET /pet/findByTags?tags=indoor                                         GET /pets?tags=indoor
+
+
+
+
+    POST /pet/{id}/uploadImage                                              GET /pets/{id}/images
+    — sin GET de imágenes —                                                 POST /pets/{id}/images
+                                                                            GET /pets/{id}/images/{imageId}
+
+
+
+    GET /user/login
+                                                                            — eliminado —
+
+
+
+    POST /user/createWithList
+                                                                            — eliminado —
+
+
+
+Regla: el verbo lo aporta el método HTTP — la URL solo nombra el recurso.
+
+===== PAGINA 4 =====
+
+REST — EL PROBLEMA
+
+Sin convención, cada endpoint inventa su patrón
+    GET   /Pet                                                                              singular
+
+
+
+
+    GET   /pet/id/10                                                      id como segmento literal
+
+
+
+
+    GET   /pet/getImages?petId=10                                              verbo + query param
+
+
+
+
+   POST   /pet/uploadImage/10                                                         verbo en path
+
+
+
+
+    GET   /getOrder?id=42                                                         patrón diferente
+
+
+
+
+    GET   /User/theUser                                                                   PascalCase
+
+
+
+
+            El cliente necesita documentación para cada URL — no puede inferir ninguna.
+
+===== PAGINA 5 =====
+
+REST — PRINCIPIO 2
+
+Colecciones en plural, jerarquía clara
+✗ Sin convención — caos acumulado                                         ✓ Plural + jerarquía — patrón predecible
+    GET /Pet                                                   singular       GET      /pets                                       colección
+
+
+
+                                                                              GET      /pets/10                         recurso individual
+
+    GET /pet/id/10                             id como segmento literal
+                                                                              GET      /pets/10/images                        sub-colección
+
+
+
+    GET /pet/getImages?petId=10                    verbo + query param        POST     /pets/10/images                     → 201 + Location
+
+
+
+                                                                              GET      /store/orders/42              namespace del dominio
+    POST /pet/uploadImage/10                             verbo en path
+                                                                              GET      /users/theUser                           ID semántico
+
+
+    GET /getOrder?id=42                                patrón diferente
+                                                                             /recurso/{id}/sub-recurso        — la jerarquía expresa
+                                                                             pertenencia. Si conocés el patrón, podés inferir cualquier URL.
+    GET /User/theUser                              singular, PascalCase
+
+Cada endpoint sigue su propio criterio. El cliente necesita
+documentación para cada URL.
+
+===== PAGINA 6 =====
+
+REST — EL PROBLEMA
+
+Toda acción cabe en un POST — ¿o no?
+  POST /api?action=createPet
+
+  POST /api?action=getPet&id=10
+
+  POST /api?action=updatePet&id=10
+
+  POST /api?action=deletePet&id=10
+
+
+
+
+                     El servidor entiende cada acción. Funciona. ¿Qué se pierde?
+
+===== PAGINA 7 =====
+
+REST — PRINCIPIO 3
+
+Cada método HTTP tiene una semántica precisa
+✗ El antipatrón: todo con POST                                            EN LA PRÁCTICA
+
+    POST /api?action=createPet                                              GET     /pets/10
+
+    POST /api?action=getPet&id=10                                           GET     /pets?status=available
+
+    POST /api?action=updatePet&id=10
+    POST /api?action=deletePet&id=10                                        POST    /pets
+                                                                            → 201 Created
+                                                                               Location: /pets/11
+HTTP se convierte en un túnel. Se pierde caché, idempotencia, semántica
+— todo lo que el protocolo ya resuelve gratis.                              PUT     /pets/10
+
+
+✓ Un método para cada intención                                             { "name": "Rex", "status": "available", ... }
+
+
+                                                                            PATCH   /pets/10
+    GET     Lectura. Safe & idempotente. Cacheable.
+                                                                            { "status": "sold" }
+
+            Crea. No idempotente. Retorna         201    +
+   POST     Location.
+                                                                            DELETE /pets/10
+                                                                            → 204 No Content
+
+    PUT     Reemplaza el recurso completo. Idempotente.
+
+
+            Actualización parcial. Solo los campos que
+   PATCH cambian.                                                            El método comunica la intención. La URL identifica el recurso.
+                                                                             Ninguno invade el rol del otro.
+  DELETE Elimina. Retorna         204    sin cuerpo.
+
+===== PAGINA 8 =====
+
+REST — EL PROBLEMA
+
+Siempre            200 OK     — ¿qué tiene de malo?
+  POST /pets   →        200 OK
+
+  { "success": true, "id": 11 }
+
+
+  GET /pets/999     →       200 OK
+
+  { "success": false, "error": "not found" }
+
+
+  DELETE /pets/10       →     200 OK
+
+  { "deleted": true }
+
+
+
+
+               El servidor responde. El cliente puede leer el body. ¿Cuál es el problema?
+
+===== PAGINA 9 =====
+
+REST — PRINCIPIO 4
+
+Códigos de estado semánticos
+✗ El antipatrón: siempre 200                                          ✓ El código HTTP es el mensaje
+   POST /pets    →   200 OK                                             POST /pets     →       201 Created
+   { "success": true, "id": 11 }                                        Location: /pets/11
+                                                                        { "id": 11, "name": "Fluffy", ... }
+   GET /pets/999     →       200 OK
+   { "success": false, "error": "not found" }                           GET /pets/10       →       200 OK
+                                                                        { "id": 10, "name": "Rex", ... }
+   DELETE /pets/10       →    200 OK
+   { "deleted": true }                                                  GET /pets/999      →        404 Not Found
+                                                                        { "code": "PET_NOT_FOUND", "message": "..." }
+
+
+                                                                        DELETE /pets/10        →      204 No Content
+   El cliente tiene que parsear el body para saber si la operación      (sin body)
+   falló. El código HTTP deja de comunicar. Los proxies y cachés se
+   confunden.
+                                                                         El código HTTP es suficiente para saber si algo salió bien. El
+                                                                         body solo existe cuando hay contenido que aportar.
+
+===== PAGINA 10 =====
+
+ Hypermedia as the Engine
+                                     HATEOAS
+
+
+
+   of Application State
+El servidor le dice al cliente qué puede hacer a continuación. El
+                  cliente nunca hardcodea URLs.
+
+  Sin HATEOAS                                  Con HATEOAS
+  El cliente conoce de antemano                El cliente sigue los links que el
+  cada URL y cada operación                    servidor incluye en cada
+  disponible. Si la API cambia, el             respuesta. La API es autodescrip­‐
+  cliente se rompe.                            tiva y navegable.
+
+===== PAGINA 11 =====
+
+HATEOAS — EL PROBLEMA
+
+El cliente conoce la API — la construyó así
+  const pet = await fetch("/pets/10");
+
+
+  // El cliente sabe cómo son las URLs
+  const imagesUrl = `/pets/${pet.id}/images`;
+  const selfUrl   = `/pets/${pet.id}`;
+
+
+  // Si el equipo de API mueve las imágenes a /media/...
+  const imagesUrl = `/media/pets/${pet.id}`; ← cambio manual en el cliente
+
+
+
+
+             Mientras la API no cambie, funciona perfecto. ¿Qué pasa cuando cambia?
+
+===== PAGINA 12 =====
+
+HATEOAS — LINKS EN UN RECURSO
+
+Cada recurso expone sus relaciones navegables
+✗ Sin HATEOAS — el cliente sabe de antemano                      ✓ Con HATEOAS — el servidor describe las relaciones
+  // El cliente construye URLs por su cuenta                       GET /pets/10       →       200 OK
+  const pet = await fetch("/pets/10");
+                                                                   {
+  const imagesUrl = `/pets/${pet.id}/images`;                          "id":         10,
+  const selfUrl     = `/pets/${pet.id}`;                               "name":       "Rex",
+                                                                       "status": "available",
+
+
+                                                                       "_links": {
+   Si el equipo de API mueve las imágenes a /media/pets/10, el             "self":    { "href": "/pets/10" },
+   cliente se rompe. El contrato estaba en la cabeza del                   "images": { "href": "/pets/10/images" }
+   desarrollador, no en la respuesta.                                  }
+                                                                   }
+
+
+
+
+                                                                    El cliente solo sigue _links.images.href. Si la URL cambia, el
+                                                                    servidor actualiza el link — el cliente no se entera ni le importa.
+
+
+                                                                    OPTIONS /pets/10 — para descubrir qué métodos HTTP admite
+                                                                    el recurso. Responde Allow: GET, PUT, PATCH, DELETE.
+
+===== PAGINA 13 =====
+
+HATEOAS — EL PROBLEMA
+
+Paginar en el body — el approach más intuitivo
+  GET /pets?page=2      →   200 OK
+
+
+
+  {
+      "items": [ /* pets */ ],
+      "pagination": {
+          "page":    2,
+          "pageSize": 20,
+          "total":   98,
+          "next":    "/pets?page=3"
+      }
+  }
+
+
+
+
+                            Toda la info está ahí. ¿Por qué sería un problema?
+
+===== PAGINA 14 =====
+
+HATEOAS — COLECCIONES
+
+Paginación en el header Link, no en el body
+✗ El envelope artificial
+                                                      Body limpio. GET /pets devuelve exactamente lo que dice: un array de
+   GET /pets?page=2       →   200 OK
+                                                      pets. Sin wrappers artificiales.
+   {
+       "items": [ /* pets */ ],
+                                                      Estándar HTTP. RFC 8288 define el header Link exactamente para esto.
+       "pagination": {
+           "page":   2,
+                                                      GitHub API lo usa así desde hace años.
+           "total": 98,
+           "next":   "/pets?page=3"
+       }
+                                                      Cuando rel="next" no aparece, no hay más páginas. Sin parsear
+   }
+                                                      contadores ni calcular offsets.
+
+    GET /pets  debería devolver pets — no un objeto
+    inventado que los envuelve. La paginación es      // El cliente itera siguiendo links
+                                                      while (response.headers.get("Link")?.includes('rel="next"')) {
+    metadata de transporte, no del dominio.               response = await fetchNext(response);
+                                                      }
+
+✓ Header Link (RFC 8288)
+   GET /pets?page=2       →   200 OK
+   Link: </pets?page=1>; rel="prev",
+            </pets?page=3>; rel="next",
+            </pets?page=5>; rel="last"
+   X-Total-Count: 98
+
+
+   [ /* array limpio de pets */ ]
+
+===== PAGINA 15 =====
+
+HATEOAS — NAVEGACIÓN
+
+El cliente sigue links, no hardcodea URLs
+                                        → [0]._links.self.href = "/pets/10"
+    GET     /pets
+                                           ← sigue el link del primer resultado
+
+
+
+                                        → _links.images = { href: "/pets/10/images" }
+    GET     /pets/10
+                                           ← navega a las imágenes
+
+
+
+                                        → [0]._links.self.href = "/pets/10/images/7"       ← imagen individual
+    GET     /pets/10/images
+                                        → _links.pet.href = "/pets/10"      ← link al padre
+
+
+
+
+                                         201    Location: /store/orders/99
+   POST     /store/orders               → _links.pet.href = "/pets/10"
+                                           ← link cruzado al recurso relacionado
+
+
+
+
+   El cliente arranca desde /pets y navega toda la API siguiendo links. Si mañana /pets/10/images cambia a /media/pets/10, el
+   cliente no se rompe — actualiza el servidor, no el cliente.
+
+===== PAGINA 16 =====
+
+AUTH — EL PROBLEMA
+
+La autenticación como acción — el endpoint /login
+   POST   /login                                                                       → 200 + token
+
+
+
+
+   POST   /user/login                                                                  → 200 + token
+
+
+
+
+   POST   /auth/token                                                           → 200 + access_token
+
+
+
+
+    GET   /user/logout                                                                         → 200
+
+
+
+
+                   Una URL dedicada para "entrar". Funciona — ¿qué principio viola?
+
+===== PAGINA 17 =====
+
+REST — AUTENTICACIÓN
+
+No existe /login — la auth viaja en el header
+✗ Verbos de sesión en la URL                                   ✓ HTTP Basic — estándar del protocolo
+    POST /login                                                   Las credenciales viajan en el header Authorization,
+                                                                  definido por RFC 7617. Cualquier endpoint las acepta — no
+                                                                  hay una URL especial de login.
+    GET /user/login
+
+
+                                                                 GET /pets
+    POST /user/logout                                            Authorization: Basic dXNlcjpwYXNz
+                                                                              ↑ base64(username:password)
+
+
+Estos endpoints mezclan el transporte de credenciales con la     ────────────────────────
+semántica de recursos. No representan ningún sustantivo del       200 OK
+dominio.                                                         X-Access-Token:     eyJ...
+                                                                 X-Refresh-Token: dGt...
+
+
+                                                                 [ /* pets — body limpio, solo el recurso */ ]
+
+
+
+
+                                                                  Los tokens son metadata de transporte — van en headers,
+                                                                  igual que Location o Link. El body solo contiene el
+                                                                  recurso pedido.
+
+===== PAGINA 18 =====
+
+REST — AUTENTICACIÓN
+
+Flujo de access & refresh token
+    GET      /pets                         Authorization: Basic dXNlcjpwYXNz
+                                           →   200 OK      X-Access-Token: eyJ...   X-Refresh-Token: dGt...      ← tokens en headers
+
+   Basic Auth
+
+    GET      /pets/10                      Authorization: Bearer eyJ...
+                                           →   200 OK       ← requests normales mientras el access token esté vigente
+
+   Bearer access
+
+  DELETE     /pets/10                      Authorization: Bearer eyJ...    ← token válido, pero el usuario no es admin
+                                           →   403 Forbidden
+   Sin permiso                             { "code": "INSUFFICIENT_PERMISSIONS" }       ← no refrescar — el problema no es el token
+
+
+
+
+    GET      /store/orders                 Authorization: Bearer eyJ...    ← mismo token, pero expiró
+                                           →   401 Unauthorized
+   Token vencido                           { "code": "TOKEN_EXPIRED" }     ← este sí se resuelve con el refresh token
+
+
+
+
+    GET      /store/orders                 Authorization: Bearer dGt...    ← Bearer, pero con el refresh token
+                                           →   200 OK      X-Access-Token: eyJ...   X-Refresh-Token: dGt...      ← rota ambos tokens
+
+   Bearer refresh token
+
+
+   401 Unauthorized — el token venció o es inválido. El cliente           403 Forbidden — el token es válido pero el usuario no tiene
+   debe refrescar con el Bearer refresh token.                            permisos. Refrescar no sirve — es un problema de autorización.
+
+===== PAGINA 19 =====
+
+RESUMEN
+
+Lo que cambió en la Pet Store API
+REST                                            HATEOAS
+✓ URLs solo con sustantivos en plural           ✓ _links en todos los recursos y colecciones
+✓ Verbos eliminados (findBy*, upload*,          ✓ Paginación en header Link (RFC 8288), body limpio
+createWith*)
+                                                ✓ Relaciones navegables declaradas en la respuesta
+✓ Filtros como query params en la colección     ✓ Recursos relacionados enlazados (pet desde order)
+✓ ID del recurso siempre en la URL              ✓ photoUrls reemplazado por sub-recurso
+✓ PUT reemplaza, PATCH actualiza parcialmente   /pets/{id}/images
+✓ POST → 201 + Location                         ✓ Imágenes navegables: GET /pets/{id}/images →
+                                                GET /pets/{id}/images/{imageId} (image/*)
+✓ DELETE → 204 sin cuerpo
+                                                Autenticación
+                                                ✓ Sin /login — credenciales en header
+                                                Authorization
+
+                                                ✓ HTTP Basic en el primer request → X-Access-Token
+                                                + X-Refresh-Token en headers
+                                                ✓ Requests siguientes con Bearer <accessToken>
+                                                ✓ 401 por token vencido → reintento con
+                                                refreshToken → nuevo par
+

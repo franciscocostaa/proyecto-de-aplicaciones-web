@@ -1,5 +1,5 @@
 <!-- course-title:start -->
-# Course Wiki Template
+# Proyecto de Aplicaciones Web
 <!-- course-title:end -->
 
 [English](README.en.md)

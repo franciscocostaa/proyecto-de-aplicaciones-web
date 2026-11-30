@@ -1,0 +1,108 @@
+FUENTE: X09
+TITULO: Checklist compilado de correcciones de finales
+ORIGINAL: material/externo/X09-checklist-correcciones.docx
+DERIVADO: textutil -convert txt (la única imagen es el logo de ITBA)
+
+PAW - Revisión Final
+
+Correcciones Entrega:
+
+	•	Se mezcla el uso de optional.empty o id = -1 para la detección de una imagen no existente. Esto ya había sido marcado en la primera entrega.
+	•	Hay mapeos de colecciones toMany en donde la relación es eager (ej: appointmentFiles) y es innecesario cargar todos los archivos cada vez que se levanta un Appointment. Para empeorar este caso, los archivos deberían  accederse vía un endpoint aparte y no ser arrastrados enteros vía la relación ( cosa que impide, por ejemplo, el caching)
+	•	Los controllers contienen lógica de negocio, (ej: doctorAppointmentDetails). Esto es un error conceptual grave.
+
+Correcciones Otros Grupos:
+
+	•	Aunque implementan cache busting para recursos estáticos, no configuran el cache no condicional. Esto era pedido por enunciado.
+	•	Incluyen headers de CORS autorizando a localhost:3000 en producción. Esto no tiene sentido y suma overhead.
+	•	Al loguearse la respuesta tiene un header Authorization: Bearer. Esto es inconsistente, este es un header de request, y el access token ya se envía en un header Access-Token.
+	•	Las entidades no están hipervinculadas, por ejemplo, user no tiene referencia a donde obtener sus ordenes.
+	•	La API no es semántica. El mismo endpoint, como POST /api/orders/{id} hace cosas distintas según el mime type enviado, siendo completamente responsabilidad del cliente conocer estos mime types, que son de sólo escritura. En REST la urn define al recurso y el verbo la operación, el mime type sólo define el formato de la data. En su caso, el mime type define también la operación a realizar.
+	•	La API retorna fechas como arrays de componentes, en lugar de usar el formato standard ISO 8601.
+	•	La API hace uso de magic numbers hardcodeados, por ejemplo para mapear estados, existiendo enums apropiados para los mismos.
+	•	Los controllers tienen lógica de negocio que debiera estar en la capa de servicios. Esto es un error conceptual grave
+	•	El controller inicializa instancias de modelos, que debieran venir desde la capa de persistencia. Esto es un error conceptual grave
+	•	El refresh del token se hace en un request independiente y no directamente en el retry. Esto genera un roundtrip adicional innecesario y mayor latencia.
+	•	Los tests de persistencia sólo validan los escenarios de lectura, no los escritura. Esto ya había sido indicado en la última entrega
+	•	Al refrescar la sesión hacen un request dedicado para esto en lugar de simplemente hacerlo sobre el mismo request que falló. Esto genera un roundtrip adicional con la latencia que esto implica.
+	•	Toda la gestión de reseteo de contraseñas con magic strings en la password + headers ad-hoc no es correcta. Si esto no viola abiertamente los principios de REST, esta implementación es compleja y requiere que el cliente sepa demasiadas cosas para poder consumir la API.
+	•	Hacen cosas raras en el controller, como recibir en un objeto un productId, con el mismo construir el path (no la URN) del recurso, y luego ir al servicio para recuperar el id de nuevo… Lo correcto sería que la API hable siempre en términos de URNs de recursos en los bodies de requests.
+	•	El PATCH a /notifications para marcar todas las notficiaciones como leidas es semanticamente incorrecto, ya que los tipos de los recursos no matchean.
+	•	Siguen usando boxed primitives en casos donde el valor nulo no tiene sentido ni es manejado. Esto ya había sido marcado en la entrega anterior
+	•	Cargan muchísimas tipografías que no necesitan, por ejemplo, Roboto para cirícilo, vietnamita, griego entre otros, en todas sus variantes.
+	•	Aunque hacen uso de cache busting, los recursos estáticos no usan cache no condicional.
+	•	Todo request trae en el response un header x-grupi-refresh-token, esta es información sensible, no debiera viajar en cada request, ya que permite ataques de tipo replay. El refresh token debe regenerarse al usarse el anterior / loguearse, no en cada request. Esto es un error grave
+	•	Al querer refrescar el token se hace un request adicional dedicado, en vez de simplemente reintentar el request fallido con el refresh token. Esto agrega un roundtrip innecesario y latencia.
+	•	Hacen uso y abuso de magic strings. El controller setea con magic strings claves en objetos QueryArguments, para peor, estos magic strings se concatenan en forma directa para construir una native query; por lo que el controller termina teniendo que conocer los nombres de las columnas de la tabla sobre la que se va a terminar ejecutando la query 2 capas más abajo. Esto es una violación absoluta al modelo de capas jerárquicas, y la encapsulación y abstracción propuesta por el paradigma de Programación Orientada a Objetos. Esto es un error conceptual grave.
+	•	El código es tan malo que hasta se encuentran casos donde estos magic strings contienen el nombre del alias que tendrá una tabla en un join.
+	•	Calculan la cantidad de páginas haciendo un SELECT de todos los elementos de la tabla en lugar de usar una proyección COUNT. Esto es un error grave que ya se había marcado en entregas anteriores
+	•	Existen múltiples operaciones distintas que surgen de hacer un PATCH /users/{userId}. En REST, la URN define al recurso (el usuario) y el verbo la operación (actualizar parcial). Pero su implementación requiere además un mime type para decidir “que parte” del usuario se actualiza. Esto requiere que un cliente conozca a priori todos estos mime types, que no son expuestos por la API en ningún lugar. Este uso de mime types es incorrecto. Un mime type sólo define el como se codifica un modelo (ie: que “vista” del usuario quiero recuperar, o en qué formato), no deja nunca de ser un usuario.
+	•	El subir un comprobante de pago termina haciendo un PATCH al request con documentId: xxx, pero este atributo no existe en el objeto request. El mismo ni siquiera referencia al documento por URN (que sería lo correcto y no usar ids sueltos). La API sólo es usable si el cliente conoce en detalle como funciona.
+	•	La API genera urls inválidas como http://pawserver.it.itba.edu.ar/paw-2024a-07/api/documents/null cuando un campo es nulo.
+	•	La API hace público el mail de todos los usuarios y si es o no admin, facilitando enormemente cualquier ataque de ingeniería social y vulnerando la seguridad de datos personales. Esto es un error grave
+	•	Los tests no son unitarios. Se usa la misma class under test para validar el estado luego de ejercitarla. Esto es un error conceptual grave
+	•	Hay relaciones entre entidades que no están correctamente mapeadas. Se mantienen referencias por id. Esto es un error conceptual que ya ha sido marcado en entregas anteriores
+	•	Las imágenes estáticas tienen cache no condicional, pero no usan cache busting
+	•	El recover password es un POST a `/users/password-recovery-token`, aunque esta no es una entidad de dominio. RESPUESTA DE SOTU A COMO HACERLO: Una opción (no la única) es hacer un PUT / PATCH a /users/{id} pidiendo blanquea la contraseña (literalmente, setearla en null).
+	•	No hay cache no condicional, por lo que el cache busting no tiene efecto. Esta optimización era requerida por enunciado. Al ser consultados por esto, denotan no saber que es / como funciona cache busting pese a su uso.
+	•	Las entidades no están hipervinculadas. Un usuario no tiene link a su imágen, el cliente sabe pedir el `/image` de ese usuario y eso trae un json con un link a la imágen encadenada en base64. Las clases sí tienen hipervinculos, pero sólo de algunas propiedades (ie: files), pero otras como student / teacher están embebidas.
+	•	El uso de base64 para encodear imágenes es un error. En primer lugar es ineficiente (50% de overhead) y en segundo lugar dificulta una gestión apropiada del cache.
+	•	Al refrescar el search se pierden todos los filtros seleccionados.
+	•	La aplicación sigue generando cookies `JSESSIONID` pese a que debiera ser stateless.
+	•	Definen un mimetype `application/vnd.getaproff.api.v1+json`, pero lo usan para todo… no tiene nada de tipos, no siendo por tanto superior al uso de `application/json`.
+	•	El módulo webapp no tiene una dependencia explícita sobre el módulo con la SPA, por lo que no está garantizado el obtener un build correcto y completo.
+	•	El repositorio mantiene todos los archivos jsp pese a no usarse más los mismos.
+	•	La API expone un endpoint `/api/user` que retorna el usuario actual logueado. Esto implica que una misma URL retorna entidades distintas a distintos usuarios, lo que implica que no es un URN.
+	•	Configuran mal las reglas de seguridad. Por un lado, abusan de web ignoring para los endpoints públicos (en lugar de usar un `permitAll()`) lo que implica que si bien no se aplican reglas de control de acceso a estos endpoints, tampoco se aplica el filtro de CORS o la posibilidad de renovar tokens sobre los mismos. Por otro lado, algunos endpoints como `/user-files/{fileId}` aparecen simultaneamente como ignorados y con un voter de control de acceso.
+	•	El `BasicAuthenticationProvider` primero valida las credenciales del usuario a mano contra el `UserService` y recién entonces pide al `UserDetailsService` que cargue al usuario. El uso de solamente el `UserDetailsService` debiera bastar.
+	•	Los filtros o páginas no se impactan sobre la url. Es imposible refrescar, guardar en favoritos o compartir una búsqueda. **Esto es un error grave**. Esto mismo se ve reflejado en toda la aplicación con todos los tabs y filtros existentes. No respetan la best practice de que cada cambio de estado en la aplicación debe impactar en la historia del browser.
+	•	Al no poder adoptar por perfil incompleto, debiera mostrarse un único mensaje de error, no dos. Adicionalmente, ninguno de los dos parece clickeable. Sin haber visto la demo nunca hubiese accedido por ahí al perfil.
+	•	No optimizan correctamente la distribución de recursos estáticos. Si bien usan file-revving, los archivos no se sirven con cache no-condicional, por el contrario, llevan headers como `Expires: 0` o `Cache-Control: no-cache, no-store, max-age=0`. **Esto era requerido por enunciado.**
+	•	La SPA está enviando en los requests headers que no corresponden, como `Pragma: no-cache` (inválido) o `Cache-Control: no-cache`. Esto le indica al browser que ignore el cache, en lugar de honrar lo que indique el server, que es quien mejor conoce que datos mutan o no y cuando. **Esto es un error conceptual grave.**
+	•	Implementan incorrectamente la `Authentication: Basic`, enviando user y password sin encodear en base64. **Esto es un error conceptual grave.**
+	•	La aplicación no maneja correctamente los tokens. Al enviar un token inválido la app retorna un 200 ok con respuesta vacía.
+	•	El frontend no hace una correcta separación de concerns. Se encuentran mezclados en el mismo archivo templates de UI con API calls, y las mismas se encuentran multiplicadas y repetidas a lo largo de todo el proyecto. **Esto es un error grave de diseño.**
+	•	El manejo de errores en la API es pobre. Desde tener un genérico `catch (Exception …)` en todos los métodos (que nunca debiera hacerse, e igual el envío de un 500 en estos casos es el default de Jersey), hasta capturar y manejar excepciones como `IllegalArgumentException` en cada lugar (para lo que en todo caso es más apropiado tener un mapper registrado).
+	•	La aplicación hace múltiples chequeos de permisos a mano lanzando `BadCredentialsException`, cuando todo esto debiera estar delegado en Spring Security.
+	•	Se encuentran `@Transactional` en la capa web, la transaccionalidad debiera estar gestionada desde service o persistencia, y ser consistente a lo largo de toda la aplicación.
+	•	Aún persisten referencias a Spring web, pese a que no debiera estar más en uso.
+	•	Lanzan errores como `IllegalAccessError`. Estos están reservados para situaciones irrecuperables (ie: out of memory), no debieran ser usados por código de aplicación.
+	•	No usan cache no condicional en los assets estáticos
+	•	Los svgs no usan file busting. Si cumpliesen con el uso de cache no condicional, esto implicaría una imposibilidad de actualizarlos.
+	•	Al registrarse se envía un mail con las imágenes rotas.
+	•	Las imágenes de db usan cache no condicional. Sin embargo, como es posible editarlas, esto implica que las mismas no actualizan. Se debiera adoptar un esquema de urls donde cambie la misma al cambiar el contenido o en su defecto adoptar cache condicional. **Esto es un error conceptual grave**
+	•	El frontend invalida el contenido y vuelve a cargar cuando pierde el foco.
+	•	El sistema sigue recuperando colecciones grandes completas a memoria sólo para validar la existencia de un elemento en lugar de resolverlo en base.
+	•	No usan interceptors de Axios, por lo que tienen mucha lógica repetida en cada invocación a la API.
+	•	Paginan mal, la metadata viene en el body y no via headers `Link`. Es imposible recorrer la API sin conocerla previamente.
+	•	Tienen endpoints como `/api/login`, que no representan recursos del sistema y hasta denotan verbos.
+	•	El POST a /`shows/{id}/follows` devuelve un 200 sin location, y el DELETE se hace al mismo path, lo que denota ser dependiente a quien haga la solicitud y por tanto no una URN.
+	•	Al producirse un 401 no se maneja apropiadamente y se ve un modal nativo.
+	•	No manejan bien el tener tokens inválidos.
+	•	Al loguearse se responde con un header Authorization. Están tomando un header standard y dandole una aplicación no standard.
+	•	Al entrar a ciertos libros te redirige a un 404… es imposible hacer back y salir de ahí, inmediatamente te redirige de nuevo al 404. El botón “Regresar” tampoco sirve.
+	•	El código de la SPA está al mismo nivel que todos los módulos de Maven, pero no es un módulo.
+	•	La configuración de CORS permite requests desde todos los dominios, lo que abre la puerta a ataques CSRF.
+	•	Usan mime types propios, pero los usan mal. Aparentemente, tanto `/users` ( que retorna una lista de usuarios), como `/users/{id}` (que retorna un único usuario, como `/users{id}/books` (que retorna una lista de libros) retornan un `application/vnd.user.v1+json`
+	•	Si bien hacen uso de file-revving en el nombrado de los archivos estáticos, los mismos se sirven sin cache no-condicional, por lo que la técnica de cache busting no tiene sentido y las optimizaciones pretendidas no son logradas. **Esto es un error conceptual grave.** 
+Se exponen endpoints como `/books/recommendedBooks`, que más allá de repetir el error anterior, devuelve un 400 si no recibe query params, lo que denota que el schema de paths usado para la url no es apropiado.
+	•	Los DTOs retornan entidades agregadas. Un book por ejemplo incluye data de una review, pero no es posible incluirla al crear un book o editarla con un PUT. Por otro lado, esta data varía incluso cuando el libro en sí mismo no ha variado en absoluto. **Esto es un error conceptual grave**
+	•	El header `Content-Type` del endpoint `/images/{id}` incluye una directiva `version` que no es standard y está fuera del protocolo HTTP. **Esto es un error conceptual grave**.
+	•	Navegar a `/search` sin estar logueado presenta un login form nativo del browser, producto de un 401 mal manejado. **Esto es un error grave**
+	•	No se entiende por qué los exception mappers de Jersey están dentro del package de security.
+	•	Omiten modificadores de acceso y no parece ser por diseño.
+	•	Hacen uso de `File.deleteOnExit`. Esto hookea contra el shutdown de la JVM. Un application container por defecto no se reinicia nunca. Están lekeando memoria directo en la JVM y llenando el disco de archivos temporales. Una aplicación web nunca debiera crear archivos en disco. **Esto es un error conceptual grave.**
+	•	El código incluye clases enteras comentadas.
+	•	Los controllers hacen chequeos de permisos en lugar de delegar a Spring Security.
+	•	No usan cache no condicional para assets estáticos. **Esto es pedido por enunciado**
+	•	Las imágenes estáticas no usan cache busting. **Esto es pedido por enunciado**
+	•	No se puede refrescar la aplicación. Por tanto es imposible crear un bookmark o compartir un link. **Esto es un error grave**
+	•	No manejan correctamente el tener un token inválido.
+	•	El login se hace con un OPTIONS a la raíz, pero semánticamente sería más correcto usar un HEAD en todo caso.
+	•	La app no buildea con `mvn clean package` como pide el enunciado. **Esto es un error grave**
+	•	Responden al login con un header Authorization, con lo que usan un header standard en una aplicación no standard.
+	•	Los DTOs tienen uris para permitir implementar HATEOAS (ie: el `UserDto` tiene una URL para restaurantes favoritos), pero la misma nunca se popula, por lo que en la práctica no existe. **Esto es un error grave**
+	•	Las imágenes guardadas en base debieran usar cache condicional (via un etag) para minimizar las transferencias. Jersey tiene soporte nativo para esto. **Esto es un error grave**
+	•	Los usos de `PATCH` debieran ser análogos a `PUT`, es decir, recibiendo en el body el json del objeto a modificar. La diferencia es que no reemplaza, sólo actualiza los valores presentes, dejando sin modificar los ignorados.
+	•	Incluyeron un catálogo de la API en la raíz, pero el mismo está incompleto, por ejemplo, no incluye ningún query param. Del mismo modo no se incluye ninguna entidad que no viva en la raíz.
+	•	Aunque cambiar los filtros de búsqueda impacta en la URL del browser, el navegar hacía atrás / adelante por la historia no tiene efecto. No actualiza los filtros ni los resultados de búsqueda

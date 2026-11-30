@@ -1,1 +1,19 @@
 id	tipo	titulo	ruta	paginas	ciclo	estado	archivo_original
+T01	teoria	Jersey: API REST para SPA (clases 9 y 10)	material/catedra/teoria/T01-jersey-clases-9-10.pdf	4	2026-1C	vigente	PAW - clases 9 y 10.pdf
+P01	practica	Clase 8: SPA, bundlers, cache y autenticación	material/catedra/practica/P01-clase-8-spa.pdf	28	2026-1C	vigente	Clase 8 - FINAL.pdf
+P02	practica	REST y HATEOAS: diseño de APIs	material/catedra/practica/P02-rest-hateoas.pdf	19	2026-1C	vigente	presentacion-api.pdf
+P03	practica	Frontend + Spring: build unificado con Maven	material/catedra/practica/P03-spring-frontend.pdf	16	2026-1C	vigente	presentacion-spring-frontend.pdf
+E01	enunciado	Enunciado TPE1 (Spring MVC + JDBC)	material/catedra/practica/E01-enunciado-tpe1.pdf	4	2026-1C	vigente	9b092a60-0268-46a7-be6e-1bcc92c5ddee_Enunciado_TPE1 (1).pdf
+E02	enunciado	Enunciado TPE2 (JPA + Hibernate)	material/catedra/practica/E02-enunciado-tpe2.pdf	4	2026-1C	vigente	Enunciado_TPE2.pdf
+E03	enunciado	Enunciado TPE Final (Jersey + SPA)	material/catedra/practica/E03-enunciado-tpe-final.pdf	4	2026-1C	vigente	Enunciado_TPE_Final.pdf
+D01	devolucion	Devolución TP1 (todos los grupos)	material/catedra/practica/D01-devolucion-tp1.pdf	30	2026-1C	vigente	Devolucion TP1 (2).pdf
+D02	devolucion	Devolución TP2 (todos los grupos)	material/catedra/practica/D02-devolucion-tp2.pdf	24	2026-1C	vigente	5044fae7-6b12-4408-b003-524edf95b825_Devolucin_TP2.pdf
+X01	correccion-final	Correcciones de finales dic. 2025 (3 grupos)	material/externo/X01-correcciones-final-dic2025.md		anteriores	referencia	Correcciones PAW - Dic2025.md
+X02	correccion-final	Corrección de final: app de restaurantes	material/externo/X02-correccion-final-restaurantes.md		anteriores	referencia	Correcciones PAW.md
+X03	correccion-final	Corrección de final 2022a con respuesta sobre recupero de contraseña	material/externo/X03-correccion-final-recupero-password.md		anteriores	referencia	Correcciones PAW 2.md
+X04	correccion-final	Corrección de final: app de clases particulares	material/externo/X04-correccion-final-clases.md		anteriores	referencia	Correcciones PAW Britu.md
+X05	correccion-final	Corrección de final: app de adopción con chats	material/externo/X05-correccion-final-adopcion.md		anteriores	referencia	Correcciones PAW Catolino.md
+X06	correccion-final	Corrección de final: app de podcasts	material/externo/X06-correccion-final-podcasts.md		anteriores	referencia	Correcciones PAW Galar.md
+X07	correccion-final	Corrección de final 2022a: app de libros y donaciones	material/externo/X07-correccion-final-libros-donaciones.md		anteriores	referencia	Correcciones PAW Zeke.md
+X08	correccion-final	Corrección de final: BookFinder	material/externo/X08-correccion-final-bookfinder.md		anteriores	referencia	Correcciones PAW Zeke 2.md
+X09	correccion-final	Checklist compilado de correcciones de finales	material/externo/X09-checklist-correcciones.docx		anteriores	referencia	Correcciones - Checklist.docx

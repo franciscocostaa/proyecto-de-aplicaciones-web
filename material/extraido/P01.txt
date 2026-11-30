@@ -1,0 +1,297 @@
+FUENTE: P01
+TITULO: Clase 8: SPA, bundlers, cache y autenticación
+ORIGINAL: material/catedra/practica/P01-clase-8-spa.pdf
+PAGINAS: 28
+
+===== PAGINA 1 =====
+
+      SPA
+Single Page Application
+
+===== PAGINA 2 =====
+
+¿Qué es?
+
+●   Una metodología de crear un cliente de frontend que maneje
+    dinámicamente el input del usuario
+
+
+●   Eliminamos la necesidad de interactuar con el backend lo máximo posible
+
+
+●   Pasamos de una lógica thin client a un thick client
+
+===== PAGINA 3 =====
+
+Ventajas
+
+●   No se requiere recarga de la pantalla
+     ○   Más dinamismo
+
+
+
+
+●   Separation of concern
+     ○   Podemos crear lógica en el cliente sin necesidad de interactuar con el backend
+     ○   Simpliﬁca más el desarrollo, nos alejamos del mono-repo para así reducir los puntos de
+         falla.
+
+===== PAGINA 4 =====
+
+Desventajas
+
+●   Mucha más lógica del lado del usuario
+     ○   Hacemos 2 veces todo, ya que tenemos que tener client side validation también
+
+
+
+
+●   Requiere descarga del framework antes del ﬁrst impression
+
+
+
+●   Si no somos cuidadosos podemos perder performance por varios lados
+     ○   Al bajarse muchos archivos a la vez podemos ser cappeados por el browser (descarga
+         paralela)
+
+===== PAGINA 5 =====
+
+               Modules
+JS Modules son unidades de independientes de código
+                     reusable.
+
+===== PAGINA 6 =====
+
+Require JS (de James Burke, ~2009)
+
+RequireJS es la implementación más popular de AMD (Asynchronous
+Module Deﬁnition). Cargar módulos de forma asíncrona en el navegador,
+resolviendo dependencias en runtime.
+
+●   Implementa AMD — pensado especíﬁcamente para el browser
+●   Carga asíncrona: no bloquea el render
+●   Resuelve dependencias en tiempo de ejecución (runtime)
+●   Sintaxis deﬁne([...deps], fn) / require([...], cb)
+
+===== PAGINA 7 =====
+
+ES Modules (ES2015 ->)
+
+ESM se estandariza en ES2015 (ES6), spec ﬁnalizada en junio de 2015, aunque
+el soporte nativo en navegadores recién llegó fuerte alrededor de 2017-2018 con
+<script type="module">.
+
+●   import / export — parte del lenguaje, no una librería
+●   Estructura estática: imports/exports se resuelven en parse time
+●   Habilita tree-shaking y optimización de bundlers
+●   Live bindings, strict mode y scope propio por default
+
+===== PAGINA 8 =====
+
+
+===== PAGINA 9 =====
+
+
+===== PAGINA 10 =====
+
+Javascript Runtimes
+     The environment built around an engine (normalmente
+v8) that adds APIs and features so JavaScript can do more
+               than what browsers provide.
+
+===== PAGINA 11 =====
+
+Javascript runtimes
+
+●   Node.js
+     ○   El primer runtime
+●   Deno / Bun
+     ○   Reemplazos que hacen a “tapar huecos” que deja node.js
+     ○   Más rápido, más compatible, más tipado, etc
+     ○   New is always better
+
+===== PAGINA 12 =====
+
+           Package managers
+Herramientas para hostear, descargar organizar paquetes de JavaScript
+
+===== PAGINA 13 =====
+
+Managing packages
+
+● Hosting packages (package registry)
+   ○   Self hosting
+   ○   Private hosting
+   ○   Public hosting
+   ○   JSR, NPM, Github, AWS, Etc
+● CLI package managers
+   ○   NPM, YARN, PNPM, DENO, BUN
+
+===== PAGINA 14 =====
+
+              JS Bundler
+Herramienta de desarrollo que combina y procesa archivos
+principalmente JS para que sean consumibles por browsers
+
+===== PAGINA 15 =====
+
+Webpack, esbuild, Vite
+
+●   Webpack fue por muchos años el principal bundler para procesar los
+    distintos módulos de js, css, html, etc, en un paquete de código ﬁnal listo
+    para el browser.
+●   Hoy en día los bundlers actúan como orchestradores de distintas librerías
+    que saben de compilación, transpilación, miniﬁcación, tree-shaking y otros
+    procesos optimizar tanto el desarrollo como la performance de la página
+    ﬁnal.
+●   Un ejemplo moderno sería Vita, creado por el creador de Vue.js
+
+===== PAGINA 16 =====
+
+Component framework
+Herramientas de templating de html en lo más basico
+
+===== PAGINA 17 =====
+
+React ←                            → Angular
+
+Non opinionated, only view layer   Heavily opinionated, enterprise style
+
+
+
+React router                       Angular router
+
+Vite / Next.js                     Esbuild
+
+Tailwind css / Shadcn              Angular material
+
+Remix / Zustand                    RxJs
+
+Jest / Vitest                      Karma / Vitest
+
+===== PAGINA 18 =====
+
+
+===== PAGINA 19 =====
+
+Routing
+
+●   ¿Porqué es relevante la URL?
+     ○   Bookmarks
+     ○   Compartir URLs
+     ○   Refrescar
+●   Errores 404, 403 deben ser manejados mayormente en el cliente.
+●   Por más que usamos la URL, todos los redirects y los cambios de vista
+    son internos, Salvo por temas de performance, no se hacen nuevos
+    requests al servidor por más que cambie la URL.
+
+===== PAGINA 20 =====
+
+I18n
+
+React: react-i18next
+
+Angular: @angular/localize
+
+●   Pluralización
+●   Interpolación de variables
+●   Formatos de fecha/hora/moneda según locale
+
+===== PAGINA 21 =====
+
+Testing
+
+React: Jest + React Testing Library.
+
+Angular: Jasmine + Karma o Jest.
+
+
+
+Existen varias librerías de testing, no es obligatorio utilizar una en especíﬁco.
+
+===== PAGINA 22 =====
+
+SPA Hosting
+ Static hosting (Spring)
+
+===== PAGINA 23 =====
+
+Cache
+
+●   Condicional vs No-condicional
+
+===== PAGINA 24 =====
+
+File revving
+
+●   Viene de revisión + versioning.
+●   Nace para que el cache no condicional funcione
+●   El ﬁle revving se basa en técnicas de hashing, iterando los nombres de los
+    archivos
+●   Iteramos los nombres de los archivos
+     ○   Archivo Nuevo -> lo bajo
+
+===== PAGINA 25 =====
+
+Miniﬁcación
+
+●   Example: JavaScript Minifier (javascript-minifier.com)
+●   Queremos optimizar recursos
+●   JS al ser ejecutado, es muy verborrágico, innecesariamente.
+●   A la vez ofuscamos levemente el código
+●   Técnicas
+     ○   Acortamos variables
+     ○   Obviamos ; cuando se puede
+     ○   Optimizamos funciones
+     ○   Eliminamos comentarios, breaklines, etc.
+●   También se aplica al css
+
+===== PAGINA 26 =====
+
+Autenticación
+
+● Authorization header vs Cookies
+    ○   Local Storage es vulnerable a ataques XSS.
+    ○   Cookies son susceptibles a man-in-the-middle, en especial cuando TODOS los requests
+        envían ambos tokens.
+    ○   Las cookies nos dan menos control de cuando mandarse, sumando asi el overhead de red,
+        que impacta a todo, incluidos assets.
+● Lógicas posibles
+    ○   Todos los endpoints pueden loggear
+    ○   /login nos devuelve en el body la información de loggeo
+
+===== PAGINA 27 =====
+
+Spring + Cache
+
+-   Caching no condicional de recursos
+-   registry.setCachePeriod() en los resource handlers
+-   “cache-control” header en las responses
+     -   response.setHeader("Cache-Control", "public, max-age="+ MAX_TIME +", immutable");
+
+-   Se puede agregar un ﬁltro en las conﬁguraciones que haga esto para todas
+    las responses (hay que implementar el ﬁltro)
+         <!-- Unconditional Cache Filter -->
+         <filter>
+           <filter-name>unconditionalCacheFilter</filter-name>
+           <filter-class>ar.edu.itba.paw.webapp.config.UnconditionalCacheFilter
+                                                                              </filter-class>
+         </filter>
+
+-   https://www.baeldung.com/cachable-static-assets-with-spring-mvc
+-   https://www.baeldung.com/spring-mvc-cache-headers
+
+===== PAGINA 28 =====
+
+Spring + servir la página
+
+-   Queremos hacer mvn package y que genere un paquete que tenga todo
+-   Vamos a usar un plugin que es el front end maven plugin
+-   github.com/eirslett/frontend-maven-plugin
+     -   Tiene todo: bower, npm, webpack, etc
+     -   Es el bridge entre el mundo maven y el mundo javascript
+-   Hay que tocar la conﬁguración del proyecto webapp para que devuelva
+    todos los recursos estáticos nuevos
+-   Hay que agregar la dependencia del módulo frontend para que se ejecute
+    primero
+

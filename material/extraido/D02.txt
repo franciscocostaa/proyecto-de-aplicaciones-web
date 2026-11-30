@@ -1,0 +1,938 @@
+FUENTE: D02
+TITULO: Devolución TP2 (todos los grupos)
+ORIGINAL: material/catedra/practica/D02-devolucion-tp2.pdf
+PAGINAS: 24
+
+===== PAGINA 1 =====
+
+           Devolución TP2
+           Grupo 1
+           Demo
+                 Bien por haber llenado la página de ejemplos para que la demo pueda ser
+                 completa.
+                 Muy buena granularidad de nivel de permisos para los tipos de usuario que
+                 ofrecen.
+
+           Código
+                 Corrigen los errores de la primer entrega.
+                 Les quedó una inspección de rol manual en CurrentUserAdvice no delegado al
+                 AccessHelper .
+
+                 Restaurant  y RestaurantList importan APIs específica de Hibernate
+                 ( org.hibernate.annotations.Formula , org.hibernate.proxy.HibernateProxy ). Si bien la
+                 primera no tiene reemplazo en JPA, la segunda no debiera ser usado. Genera
+                 un acoplamiento innecesario con la implementación concreta.
+
+           Seguimiento
+           No resta puntos por seguimiento.
+
+           Nota
+           9
+           TP1: 5
+           Promedio: 7
+
+
+           Grupo 2
+
+Devolución TP2                                                                                            1
+
+===== PAGINA 2 =====
+
+           Demo
+                 Verificar mi correo no me deja logueado
+                 Les cuesta explicar como funciona el timeout de expiración y el como
+                 resolvieron el race condition al reestablecer stock
+
+           Código
+                 El commit entregado no coincide con el código deployado y no compila. Esto
+                 era requerido por el enunciado.
+                 Hay archivos del IDE en el repositorio ( .idea )
+                 ProductJdbcDao   sigue escribiendo products_categories , mientras CategoryJdbcDao
+                 solo la lee; la responsabilidad de escritura de la tabla puente continua siendo
+                 anti-intuitiva. Esto había sido marcado en la primer entrega.
+                 Siguen quedando decisiones de permisos en controllers. ProductController
+                 consulta si el usuario puede publicar en newProductForm , createProduct ,
+                 editProductForm y updateProduct . Esto es responsabilidad de spring security, no
+
+                 de la capa de controllers. Esto había sido marcado en la primer entrega.
+                 Siguen quedando validaciones/procesamiento de uploads en controllers.
+                 Aunque agregaron validators, ProductController.imageDataFrom vuelve a leer
+                  MultipartFile , detectar MIME y convertir a ProductImageData . PurchaseController
+
+                 también vuelve a leer bytes y recalcular MIME/nombre seguro. Esto había
+                 sido marcado en la primer entrega.
+                                                    existe, pero todavía hay 12 hardcodeado
+                 ProductSearchCriteria.DEFAULT_PAGE_SIZE
+
+                 en DAOs. La constante no se aplica consistentemente. Esto había sido
+                 marcado en la primer entrega
+                 UserJpaDao.searchUsers  tiene una consulta nativa inválida. Ejecuta SELECT user_id
+                 FROM users WHERE LOWER(u.username) ... , pero la tabla no tiene alias u . Esa
+
+                 búsqueda falla en runtime. Esto podría haber sido detectado con un test de
+                 dicha función, el cual no esta.
+                 No todas las queries paginadas siguen el modelo de 1+1 queries visto en clase
+                 para garantizar que nunca se pagine en memoria. Esto es un error conceptual
+                 grave.
+
+
+Devolución TP2                                                                                        2
+
+===== PAGINA 3 =====
+
+                  Se guardan blobs como byte[] dentro de entidades normales. Image.data y
+                  Purchase.paymentProof no tienen una estrategia que evite cargar el binario junto
+
+                  con la entidad.
+                  Los templates de mails están duplicados en webapp y services
+                  No aprovechan del todo hibernate, tienen en varios controllers lógica para
+                  traer otras entidades en base a un resultado de entidades. Esos datos
+                  deberían venir directamente en la entidad
+
+                     final PaginatedResult<Product> productsPage = productServ
+                 ice.listFollowingFeed(followedIds, page, 12);
+                         final Map<Long, String> productImageUrls = Util.produ
+                 ctImageUrls(imageService, productsPage.getResults());
+                         final Map<Long, SellerRatingSummary> sellerRatingByUs
+                 erId = reviewService.sellerRatingByProducts(productsPage.getR
+                 esults());
+
+
+                  Procesan información en memoria en algunos casos de forma innecesaria. En
+                  el caso de las notificaciones traen todas las notificaciones pendientes, las
+                  agrupan por usuario, buscan productos aparte, consultan usuarios dentro del
+                  loop y filtran productos activos en Java. Esto debería resolverse con una
+                  query/proyección que haga los joins necesarios en SQL y traiga solo los datos
+                  requeridos para armar cada mail.
+                  Hacen uso de mockito.verify() , testeando detalles de Implementación y no
+                  comportamiento expuesto. Esto es un error conceptual.
+                                                                                    (linea 275) -
+                  services/src/main/java/ar/edu/itba/paw/services/ProductServiceImpl.java
+
+                  Usa subList para limitar resultados relacionados; el limite debe delegarse al
+                  DAO/consulta.
+                                                                                  (linea 478) - Se
+                  persistence/src/main/java/ar/edu/itba/paw/persistence/UserJpaDao.java
+
+                  usa ids.subList para corregir paginación en memoria, pero la query ya pide
+                  setMaxResults(safeSize) , por lo que hasNext nunca puede funcionar como esta
+
+                  escrito.
+                                                                                (linea 789) -
+                  persistence/src/main/java/ar/edu/itba/paw/persistence/UserJpaDao.java
+
+                  Ordena en Java los usuarios obtenidos por IN ; debería resolverse con ORDER
+
+
+Devolución TP2                                                                                       3
+
+===== PAGINA 4 =====
+
+                 BY   en la consulta.
+                                                                   (linea 54) - @ManyToMany
+                 models/src/main/java/ar/edu/itba/paw/models/Product.java
+
+                 sobre categorías no declara estrategia y queda con fetch por defecto. Debería
+                 declararse lazy de manera explicita.
+
+           Seguimiento
+           No resta puntos por seguimiento.
+
+           Nota
+           3
+           TP1: 3
+           Promedio: 3
+
+
+           Grupo 3
+           Demo
+                 Cards adentro de cards resulta algo cargado
+                 Hay dos botones para cambiar foto de perfil: Cambiar imagen y elegir archivo.
+                 Si la mayoría de los usuarios van a ser cliente, se puede dejar por default y
+                 sólo agregar una checkbox para comercios.
+                 La descripción de la página podría ser más concisa.
+                 La card usa el formato AR$ pero el detalle usa el $… con o sin punto cada
+                 miles, con o sin decimales.
+                 Sería más claro que la acción de reserva me redirija a la página de reservas y
+                 no a la misma página.
+                 A las horas les falta el formato para distinguir AM/PM o hs.
+                 Sugerencia a futuro: agregar cantidades por filtro a aplicar en el explore.
+                 El botón del back no tiene sentido si replica la funcionalidad del browser.
+
+
+
+Devolución TP2                                                                                    4
+
+===== PAGINA 5 =====
+
+                     Sugerencia: Mostrar en la reseña, la relación reseñador-comercio
+                     (cuántas compras)
+                 No han agregado features relevantes frente a el TP1, solamente un sistema de
+                 notificaciones.
+
+           Código
+                 Relaciones modeladas como id opaco ( Long ) en columnas comunes en lugar
+                 de una asociación @ManyToOne , lo que impide navegar el grado del dominio y
+                 obliga a re-buscar la entidad por separado (Ej: models/.../auction/Auction.java:38
+                 currentBidderId ). Esto es un error grave.
+
+
+                 N+1 en un proceso batch: por cada entidad de una colección obtenida se
+                 ejecuta una query adicional de relacionados dentro del loop en lugar de
+                 resolverlo con una sola query agregada/ IN (Ej:
+                  services/.../auction/AuctionServiceImpl.java:198 bidDao.findBidders por subasta
+
+                 vencida)
+                 format_sql se setea con la clave sin prefijar ( format_sql en vez de
+                 hibernate.format_sql ), por lo que la property no tiene efecto; queda en false por
+
+                 casualidad (Ej: webapp/.../config/WebConfig.java:154 )
+                 Lógica de negocio en los controllers (Ej:
+                 webapp/.../controller/commerce/CommercePackEditController.java:139   )
+                 Atributos visibles/de accesibilidad hardcodeados en lugar de <spring:message> ,
+                 lo que rompe la i18n para usuarios en otro locale: aria-label="Toggle password
+                 visibility" repetido en muchos formularios (ej: login/loginView.jsp:102 )
+
+
+
+           Seguimiento
+           No resta puntos por seguimiento.
+
+           Nota
+           7
+           TP1: 4
+           Promedio: 5.5
+
+
+Devolución TP2                                                                                        5
+
+===== PAGINA 6 =====
+
+           Grupo 4
+           Demo
+                 La página de ingreso tiene muchísimo texto como vendiéndome el producto.
+                 No tiene sentido venderme el producto en el ingreso.
+                    “If your email does not exist yet, you can create access from the
+                    registration screen in one step.” que sentido tiene esa frase.
+                    Show para mostrar la contraseña no debería ser un botón debería ser un
+                    ícono.
+                 No saben como está armado el formulario de review.
+                    Tienen un reason en la moderation que no saben de donde salió ( y es
+                    inventada porque el usuario nunca puso reason ).
+                 Faltan call to action en caminos vacíos.
+                 Hay muchos pequeños temas de UX
+                    Scroll en el perfil de 1cm ( bug visual )
+                    Al escribir en la barra de búsqueda si hago hover sobre la misma genero
+                    una segunda “cruz de clear”.
+                     La pantalla de 500 tiene el header de login y signup a pesar de estar
+                    logueado.
+                    Los tamaños de los botones no son consistentes
+                 Las categorías deberían estar localizadas.
+                 El search de texto libre no anda
+                 El register da información de que email está “Available” exponiendo
+                 información sensible.
+                 El manejo de la subscripción a los protocolos no es clara:
+                    Me deja subscribirme a uno solo para que no colisione las métricas, pero
+                    no me dejan aún si no son las mismas métricas las que cambian.
+
+
+
+
+Devolución TP2                                                                                 6
+
+===== PAGINA 7 =====
+
+                    El diálogo que explica esto no es claro, desaparece en 3 segundos y
+                    estaría bueno que de más detalle y sea accionable (permita agregar al
+                    wishlist o cancelar el otro para poder proceder con el actual )
+                 Reportar tira 500 ( no funciona )
+                 Nada de la parte de Moderation está paginado
+
+           Código
+                 La "migración JDBC→JPA" no está hecha. Reconstruyeron JdbcTemplate
+                 sobre createNativeQuery . 20 de 33 DAOs (~125 call sites) acceden a datos vía
+                 SQL nativo en string + params posicionales ? + mapeo manual por nombre de
+                 columna. JpaNativeQueryExecutor reimplementa pieza por pieza la API de Spring
+                 JDBC. No adoptaron el modelo ORM, que es el objetivo de la entrega.
+                 Hay clases muy grandes (Ej: services/.../ProtocolWizardServiceImpl.java:1 1060
+                 líneas; varias entre 750 y 965). Hay abstracción nula, los services están llenos
+                 de helpers estáticos o declaración de DTOs.
+                 Los tests de servicios no son unitarios ya que levantan la capa de persistencia
+                 ( explícitamente incluso en comentarios de código ) y realizan queries de SQL.
+                 Esto es un error conceptual grave.
+                 Hay tests que usan reflection para testear implementación del código ( si tiene
+                 o no un annotation ) y no el comportamiento. Esto es un error conceptual
+                 grave.
+                 TestConfig corre HSQLDB con HSQLDialect , pero el grueso de los DAOs
+                 explicitamente parten su implementación en 2, una versión para los tests
+                 HSQL, y otra para PostgreSQL en producción. En la práctica, esto significa
+                 que si bien tienen muchos tests, nunca testean código productivo, generando
+                 una falsa sensación de seguridad y cobertura, y un overhead enorme de
+                 código que sólo existe para que los tests pasen. Existe una familia paralela de
+                 tests *PostgresTest con Testcontainers y que ignora por completo la
+                 configuración de TestConfig. Esto es un error conceptual grave.
+                 Corrección pasada: services que usan DAOs/services de otras entidades sin
+                 criterio. Siguen inyectando varios DAOs ajenos (Ej:
+
+
+
+Devolución TP2                                                                                      7
+
+===== PAGINA 8 =====
+
+                 services/.../GamificationServiceImpl.java   y otros listan más de un Dao de
+                 entidades distintas).
+                 Múltiples controllers resuelven decisiones de acceso/visibilidad de la entidad
+                 con if en el cuerpo (devolviendo 403/404 a mano) en vez de delegar la
+                 autorización al service o a Spring Security; los chequeos por rol se
+                 centralizaron pero los de ownership quedaron manuales en la capa web (Ej:
+                  webapp/.../controller/CreatorMessagesController.java:85 con if
+
+                 (!profile.get().isOwnedBy(...)) { SC_FORBIDDEN } )
+
+
+                 Entidades JPA mapeadas pero muertas (decorativas para hbm2ddl=validate ).
+                 ProtocolReviewJpaDao no ejecuta ninguna operación de entidad pese a que
+
+                 ProtocolReviewEntity / ProtocolReviewVoteEntity están mapeadas: lee con row-
+
+                 mapper nativo → modelo de dominio, y escribe con INSERT / UPDATE / DELETE
+                 nativo a mano. Se bypassean persistence context, dirty checking, cascade,
+                 JPQL y optimistic locking. La @Entity sólo sirve para que validate no se queje
+                 al arrancar.
+                 Relaciones modeladas como columnas UUID opacas en lugar de
+                 asociaciones @ManyToOne / @OneToMany , sin FKs ni constraints JPA, lo que impide
+                 queries de dominio y obliga a resolver joins a mano en SQL.
+                 (ProtocolReviewEntity.protocolId)
+                 Filtros como List<Object> / Object[] posicionales pasados a queries nativas: el
+                 caller debe conocer orden y tipos, anulando el type-safety del ORM.
+                 (ProtocolResultsCatalogJpaDao)
+                 FetchType.EAGER explícito en los @ManyToOne del catálogo ( Metric→MetricCategory ,
+                 Intervention→category , Goal→category ): over-fetch en toda lectura de lista, sin
+
+                 decisión de diseño explícita. (Metric.java:23)
+                 El agents.md tiene lógica muy específica de implementación ej: (Los tags de
+                 protocolos deben ser clickeables y útiles para exploración).
+                 Forms de POST bindeados sin @Valid , dejando sus constraints de Bean
+                 Validation sin aplicar y empujando la validación de entrada al facade (Ej:
+                  webapp/.../controller/ProtocolWizardCustomCatalogController.java:53 con
+
+                  @ModelAttribute final CustomGoalForm form sin @Valid )
+
+
+
+
+Devolución TP2                                                                                        8
+
+===== PAGINA 9 =====
+
+                 N+1 explícito: en un loop sobre ventanas de enrollment se invocan métodos de
+                 DAO por iteración, degradando performance al crecer el volumen de filas (Ej:
+                 services/.../ProtocolLifecycleSupport.java:43 findMetricCadencesByEnrollmentId dentro
+
+                 del for )
+                 Varios JSPs renderizan el título de protocolo (cargado por el creador) en
+                 atributos title="..." sin <c:out> / fn:escapeXml ; el mismo valor sí se escapa en el
+                 cuerpo y en alt (Ej: users/profile.jsp:381,876 ; ongoing/fragments/list-
+                 content.jsp:242 ; users/favorites.jsp:60 ).
+
+
+
+           Seguimiento
+           Resta 0.5 puntos por seguimiento por UX.
+
+           Nota
+           2
+           TP1: 3
+           Promedio: 2.5
+
+
+           Grupo 5
+           Demo
+
+                 Cambiar password no me loguea automáticamente
+                 Requests deberían tener estado expired
+                 Mail de que me confirmaron un job no estaria llegando
+                 Bien implementado el chat con paginación
+                 Ver de subir el limite de zonas de trabajo, como usuario, permitiría al
+                 trabajador acceder a mas oportunidades
+
+           Código
+
+
+Devolución TP2                                                                                           9
+
+===== PAGINA 10 =====
+
+                 Declaran spring jdbc en capa de servicios, (Aunque no lo usan nunca desde
+                 esta capa, lo cual es correcto), aun así, esa dependencia no debería estar ahí
+                 Se corrigieron correctamente los tests en la capa de servicio, se nota una
+                 mejora sustancial respecto a la primera entrega, ahora sí, representan
+                 verdaderos tests unitarios
+                    Observación: Es incorrecto en PaginationUtils , donde testean que un
+                    constructor no sea instanciable con reflection. No es necesario testear
+                    esto.
+                 Se corrigieron los tests en la capa de persistencia. Se nota una mejora
+                 sustancial respecto a la primera entrega, ahora sí, representan verdaderos
+                 tests unitarios. Aun así, muy pocos sufren problemas.
+                    Si bien la cobertura de test no es necesariamente baja, no testean algunos
+                    métodos de los datos que no son menores para omitir: rejectPendingByIDs ,
+                    expireOpenPastRequestedDate , ambos métodos mutan masivamente el estado.
+
+
+                                                       No es verdaderamente unitario, usa
+                      findByTokenWhenTokenExistsReturnsIt :
+
+                    dos métodos de su propia autoría (uno para setup, otro para accionar), lo
+                    que hace que el test tenga dos motivos para fallar.
+                     createWhenImageFileIsProvidedPersistsImageReference   solo asserta el objeto
+                    devuelto, no valida el estado de la tabla.
+                 Se mejoraron los controllers y ya no están llenos de lógica de negocio, aun
+                 así, quedan algunas orquestaciones que podrían delegarle a la capa de
+                 servicio y podrían lanzar excepciones de dominio, por ejemplo
+                    Lanzar excepción de negocio en resetPasswordPost en el método
+                     resetPassword , en caso de que el usuario sea inválido, y manejarlo desde un
+
+                    controllerAdvice o manejando la excepción, esto evitaría la necesidad de
+                    llamar a findValidUserIDForToken.
+                    Idem en contractorUpgradePost , editSentRequestPOST , applyToWorkPost , Hacen 2
+                    llamados a la capa de servicio (Primero find… y luego la acción de
+                    negocio). Cuando podrían disparar la acción de negocio directamente,
+                    lanzando excepción de negocio si la búsqueda no es exitosa).
+                 Utilizan configuración de debug para envío de mails en entorno productivo:
+                 props.put("mail.debug", "true"); .
+
+
+
+
+Devolución TP2                                                                                        10
+
+===== PAGINA 11 =====
+
+                 Tienen configuración para imprimir el output de hibernate, que no es
+                 adecuada para entornos productivos properties.setProperty("hibernate.show_sql",
+                 "true") ,    properties.setProperty("format_sql", "true") .
+
+
+
+           Seguimiento
+           No resta puntos por seguimiento.
+
+           Nota
+           8
+           TP1: 3
+           Promedio: 5.5
+
+
+           Grupo 6
+           Demo
+                 Mucha funcionalidad en modales, y se recarga toda la página cuando tienen
+                 que buscar cosas dentro del modal.
+                 Bien la paginación en todos lados
+                 Bien por haber populado la pagina correctamente
+                 Seria bueno que al no tener un club, te sugiera clubes por algun criterio (EJ:
+                 Mas populado o usar alguna heurística)
+                 Terminología acerca de reports, reported, rejected, accepted no se entiende
+                 del todo
+
+           Código
+                 spring-jdbc declarada en scope compile, pero el código productivo
+                 de persistence es 100% JPA (sin JdbcTemplate / java.sql en src/main ); solo se usa
+                 en tests. Debería ser <scope>test</scope> , para que no se incluya en el war
+                 productivo
+
+
+
+Devolución TP2                                                                                        11
+
+===== PAGINA 12 =====
+
+                 testUpdateDetailsNotifiesMembers  hace uso de mockito.verify() , testeando detalles
+                 de Implementación y no comportamiento expuesto, por otro lado, muchos
+                 tests en la capa de servicios que hacen uso de AtomicReference y AtomicBoolean ,
+                 simulando así. el comportamiento de mockito.verify() incluye (pero no se
+                 reduce a)
+                  testToggleVoteDelegatesToDaoForMember , testCreatePollDelegatesNormalizedValues , Esto
+
+                 es un error conceptual grave.
+                     En un único escenario, hacen uso de reflection para setear un campo en el
+                     método.
+                     setClubInteractionBaseUrl , no es necesario hacer esto, pueden inyectar la url
+
+                     por el constructor.
+                 testUpdateRole, testBanUser , testUpdateReviewReportsStatus , no son
+                 verdaderamente unitarios, hacen uso de métodos desarrollados por ustedes
+                 en la sección de asserts. Esto es un error conceptual grave.
+                 Se nota una mejora en los controllers, ya no están repletos de lógica de
+                 negocio ni chequeos manuales como en la primera entrega.
+                     Sugerencia: Aun siguen logueando en la capa de controllers, Acciones de
+                     negocio que se deberían loguear en la capa de servicios, Por ejemplo, en
+                     el método saveReview de BookController loguean si se creo o si se actualizo
+                     una review, idealmente, esto se loguea en la capa de servicios. Esta
+                     mejora es aplicable a lo largo de todos los controllers.
+                 Usan configuración de debug para el envío de mails: props.put("mail.debug",
+                 "true") . Lo cual no es adecuado para un entorno productivo, y si bien tienen
+
+                 la impresión de sql deshabilitada para hibernate, causando que
+                  properties.setProperty("format_sql", "true"); no tenga efecto para hibernate, no
+
+                 esta bueno que exista esta linea de código en entornos productivos.
+                 GlobalExceptionHandler   Tiene 1379 líneas de código, sería prudente separarlo en
+                 distintos handlers.
+
+           Seguimiento
+           No resta puntos por seguimiento.
+
+
+
+
+Devolución TP2                                                                                             12
+
+===== PAGINA 13 =====
+
+           Nota
+           7
+           TP1: 3
+           Promedio: 5
+
+
+           Grupo 7
+           Demo
+                 Al registrarme me pregunta el idioma preferido, pero se ignora y me carga la
+                 página en castellano
+                 Al hacer reservas recurrentes, me indica que hay conflictos, pero cuando
+                 intento seleccionar un horario alternativo no muestra opciones.
+                 El search por defecto muestra todas las cocheras, incluso si no tienen
+                 disponibilidad, mientras que por ejemplo la búsqueda por cercanía las
+                 excluye.
+                 Reservas de forma recurrente muy bien logradas
+                 Post register, te lleva a la pagina de perfil, no es muy util, seria
+                 Bien el uso de feature de cercanía.
+                 Ante pregunta de como implementan cierto feature, pueden responder bien
+                     Como está implementada la reserva recurrente
+                     Como implementan la consulta de distancia entre la cochera y el usuario
+                 Agregaron el mapa para seleccionar la ubicación de la cochera. Eso, de
+                 manera automática, rellena el campo de latitud y longitud
+
+           Código
+                 El repositorio mantiene un directorio aux-legacy con DAOs JDBC fuera de uso.
+                 Nunca debe guardarse código sin uso, si se requiere el mismo está disponible
+                 en la historia de git.
+
+
+
+Devolución TP2                                                                                  13
+
+===== PAGINA 14 =====
+
+                 No usan el modelo de 1+1 queries visto en clase para garantizar que nunca se
+                 pagine en memoria. Esto es un error conceptual grave.
+                 Los controllers hacen validaciones a mano en lugar de usar Bean Validation,
+                 dejando la lógica partida y mezclando responsabilidades. Esto es un error
+                 conceptual grave que ya se había marcado en la primer entrega.
+                 En WebAuthConfig se documenta que el sistema usa authorizeHttpRequests() , pero
+                 luego declara (falsamente) que como en este mecanismo access() no soporta
+                  SpEL algunas validaciones se harán con @PreAuthorize . Lo correcto es usar
+
+                  access(new WebExpressionAuthorizationManager(…mySPeL…)) .
+
+
+                 Gemini.md   sigue haciendo referencia al uso de JDBC para persistencia.
+                 Todavía tienen lógica de negocio en controllers, lo que viola el modelo de
+                 capas definido. Esto es un error conceptual, que ya había sido marcado en la
+                 entrega anterior.
+
+           Seguimiento
+           No resta puntos por seguimiento
+
+           Nota
+           7
+           TP1: 3
+           Promedio: 5
+
+
+           Grupo 8
+           Demo
+                 Bien implementado tema de chat
+                 Seria bueno poder filtrar por precio competitivo, como usuario, estaría bueno
+                 que pueda pasear por la pagina y obtener un auto de buena gama a precio
+                 menor que el mercado
+
+
+
+
+Devolución TP2                                                                                     14
+
+===== PAGINA 15 =====
+
+                 Seria bueno que como Admin, pueda filtrar por parametros, para poder
+                 conseguir algún usuario de forma rapida
+                 Bien el engine de sugerencia de precios
+
+           Código
+                                                 ejecuta una búsqueda al DAO una vez por
+                 resolveConsumerPriceMarketContexts
+
+                 cada CarCard dentro del loop (el insightCache.computeIfAbsent(cacheKey, …) no
+                 deduplica porque el cacheKey incluye card.getCarId() único por tarjeta) de modo
+                 que se emite una consulta por tarjeta (consulta N+1).
+                 Corrigen los errores de la primer entrega.
+
+           Seguimiento
+           No resta puntos por seguimiento.
+
+           Nota
+           9
+           TP1: 7
+           Promedio: 8
+
+
+           Grupo 9
+           Demo
+                 Entrega tardia (19:02)
+                 En el link del mail de verificación, no autocompletan el código de verificación.
+                 La plataforma ofrece fechas y horarios pero no tiene la opción para comprar.
+                    Si la obra no tiene el link de compra cargado, igual dejan hacer click en el
+                    botón de comprar. Recién cuando clickean el botón, salta el “error”.
+                 Está bueno que te marque como vista la obra cuando se hace una reseña
+
+
+
+
+Devolución TP2                                                                                      15
+
+===== PAGINA 16 =====
+
+                 En el botón de compartir por mail, preguntan el nombre del usuario pero ya lo
+                 tienen logueado. Dicen que quedó del 1er sprint
+                 Pequeño overlay entre botones y texto de la reseña
+                 Pequeño problema de un modal traslucido en los filtros del search bar.
+                 Pueden explicar bastante bien features implementados en su código
+                    Preguntamos de la implementación de las listas y watchlist
+                 No están escapados los % en los billboards ni plays
+                 Error 500 al solicitar cambios en el panel admin para aprobar una productora
+                 En la lista de denuncias, se rumpe la UI con textos largos
+                 Mis Peticiones, a la hora de crear una nueva obra, parece no está paginado.
+                 Debería estarlo. Tampoco está ordenado, no hay una manera fácil de
+                 encontrar los que tienen cambios pendientes
+                 En el template del mail dice “contrasena” en vez de “contraseña”
+                 Cuando cambias la contraseña no te deja logueado
+                 Se muestra el botón de “quitar” miembro en el panel de productora, pero no
+                 tienen permisos para usarlo
+
+           Código
+                 Corrigieron todos los comentarios de la 1ra entrega
+                 spring-jdbc está declarada en scope compile . Dado que en el TP2 la
+                 persistencia se migró completamente a JPA, y spring-jdbc sólo se utiliza en los
+                 tests a través de JdbcTemplate (en TestDatabaseSupport.java ), esta dependencia
+                 debería estar en scope test para no formar parte del war productivo de forma
+                 innecesaria.
+                 Tienen archivos PDF de las clases y planes del agente en el root, que no
+                 hacen sentido en el contexto del proyecto.
+                 Mantienen dos archivos de contexto para agentes CLAUDE.md y AGENTS.md.
+                 Para peor, el contenido de estos archivos ni siquiera es idéntico. Según que
+                 priorice cada agente es qué configuración usará.
+
+
+Devolución TP2                                                                                     16
+
+===== PAGINA 17 =====
+
+                 Falta la anotación @Transactional(readOnly = true) a nivel de clase o en sus
+                 métodos de consulta en GenreServiceImpl .
+                 El método countSearch llama a searchObraIds(criteria, 0, Integer.MAX_VALUE).size() .
+                 Esto trae a memoria todos los IDs coincidentes de la base de datos
+                 únicamente para contar la cantidad, en lugar de realizar una consulta COUNT
+                 eficiente en la base de datos.
+                 El método countSearchTheaters ejecuta la TypedQuery para traer todos los
+                 nombres de los teatros con q.getResultList() y devuelve .size() . Esto genera
+                 una carga innecesaria en memoria y se debe reemplazar por una consulta
+                 agregada COUNT(DISTINCT p.theater) en JPQL.
+
+           Seguimiento
+           No resta puntos por seguimiento
+
+           Nota
+           5
+           TP1: 3
+           Promedio: 4
+
+
+           Grupo 10
+           Demo
+                 Falta formateo de horas
+                 Falta formateo de precios
+                 Ver statistics tira 500
+                     Esta pantalla era una feature fuerte que no se pudo apreciar
+                 Las acciones terminales como eliminar o pausar deberían tener modal
+                 Muy bien de features, flujo y ux
+
+
+
+
+Devolución TP2                                                                                          17
+
+===== PAGINA 18 =====
+
+           Código
+                 Sugerencia: en vez de tener un atributo por cada posible flashattribute y una
+                 serie de ifs en el jsp, podrían pasar a la vista el código de mensaje
+                 correspondiente (o lista de) como atributo.
+                 Para saber si un usuario puede ser desactivado o no, ejecutan
+                 rentService.hasActiveRents(...) para pasárselo al userService.selfDeactivate(...)
+
+                 que necesita saber si tiene rentas activas pero que no tiene inyectado el
+                 rentService para evitar beanCycle/Lazy. Podrían orquestarlo desde un servicio
+
+                 aparte.
+                 En las instancias en las que les es útil conocer el id del objeto que causó la
+                 excepción, pueden agregarlo a la excepción en vez de parsearlo de la request
+                 (lo cual los deja acoplados a una key string específica).
+                 Tienen métodos de daos que retornan listas de una cardinalidad incierta (e.g.
+                 rentDao.findRentsByStatusesAndBlockFrom , ProductJpaDao.findByProvider ) sin paginar.
+
+
+                 Tienen casos de queries N+1. Por ejemplo, en
+                  RentServiceImpl.sendUpcomingRentReminders , por cada renta en cada una de las
+
+                 listas, llaman a una función que se trae el producto y el provider. Se aligeraría
+                 con JOIN FETCH .
+
+           Seguimiento
+           No resta puntos por seguimiento
+
+           Nota
+           8
+           TP1: 6
+           Promedio: 7
+
+
+           Grupo 11
+           Demo
+
+Devolución TP2                                                                                           18
+
+===== PAGINA 19 =====
+
+                 Al confirmar el correo de una cuenta nueva redirige a /?
+                 maxUploadFileBytes=5242880
+
+
+
+           Código
+                 Corrigen todos los problemas marcados en la entrega anterior.
+                 Implementan correctamente el modelo 1+1 de paginación.
+                 Tienen muchas relaciones @ManyToOne y @OneToOne donde, al no especificar el
+                 fetch type, el default es EAGER . Si bien a priori no parece haber casos
+                 problemáticos, no queda en claro si este es un comportamiento deseado o
+                 accidental.
+
+           Seguimiento
+           No resta puntos por seguimiento
+
+           Nota
+           10
+           TP1: 4
+           Promedio: 7
+
+
+           Grupo 12
+           Demo
+                 Cuando me hacen admin, se me asigna el rol automáticamente sin necesidad
+                 de loguearme
+                     Se usa un ConcurrentHashMap en webapp
+                 Cuando se oculta una publicación, mandan un mail con el link al post recién
+                 eliminado → tira 404
+                 Faltaron un par de filtros clave en la pestaña de actividad (ver solamente a los
+                 que sigo, por ejemplo)
+                 Buenos filtros interesantes
+
+
+Devolución TP2                                                                                      19
+
+===== PAGINA 20 =====
+
+                 Muy bueno el wizard para buscar auto
+
+           Código
+                 Corrigieron todos los comentarios de la 1ra entrega
+                 Mantienen tanto un CLAUDE.md como un AGENTS.md. Si bien los archivos
+                 son idénticos, debieran usar uno sólo y no duplicar el contexto.
+                 En AdminController.java (en los métodos acceptRequest y updateCar ) se realiza un
+                 llamado al service para validar la existencia de la entidad previo a procesar la
+                 acción de negocio.
+                 Hay services que tienen como dependencias múltiples DAOs. Lo correcto
+                 sería que el servicio dependa de su DAO y de otros servicios.
+                 Hay logging en el controller, que parecen indicar cuestiones de negocio, como
+                 Not Founds. Estos deberían estar en el servicio.
+                 Advertencia menor: En varias clases de servicios (por ejemplo, CarServiceImpl ,
+                 CommunityServiceImpl ) se combina @Transactional(readOnly = true) a nivel de clase y
+
+                 @Transactional (escritura) a nivel de método. Aunque es una práctica válida en
+
+                 Spring para sobreescribir la configuración por defecto, se debe tener especial
+                 precaución con las llamadas internas, que no toman en cuenta la annotation.
+
+           Seguimiento
+           No resta puntos por seguimiento
+
+           Nota
+           9
+           TP1: 5
+           Promedio: 7
+
+
+           Grupo 13
+           Demo
+
+Devolución TP2                                                                                          20
+
+===== PAGINA 21 =====
+
+                 No hacen auto login luego del reset password
+                 El comprar un artwork es raro que aparezca payment method vacío y si doy
+                 submit aparece Payment method is required.
+                 La vista de actividad esta un poco escondido en la “configuración”
+
+           Código
+                 El grupo tuvo que re-deployar debido a que la version deployada tenia
+                 encendido show_sql
+                 Persisten versiones de plugins Maven duplicadas en POMs hijos en vez de
+                 quedar centralizadas en el padre.
+                 Hay endpoints protegidos solo con autenticación, mientras que reglas
+                 sensibles como estado de cuenta, permisos de acción o bloqueos se validan
+                 parcialmente en services. Esto deja la seguridad repartida e inconsistente; por
+                 ejemplo, una acción de creación puede tener un POST menos protegido que
+                 su GET. Todas las validaciones de accesos debieran estar centralizadas en
+                 Spring Security.
+                 Hay lecturas de services sin @Transactional(readOnly=true)
+                 Se pasan entidades JPA a métodos @Async sin convertirlas antes a datos
+                 planos. EmailServiceImpl.java:56-396 recibe User , Artwork , Purchase y Comment ; los
+                 casos sendCommentRemovedByModerationEmail y sendArtworkRemovedByModerationEmail
+                 acceden a comment.getUser() y artwork.getAuthor() en el hilo async
+                 ( EmailServiceImpl.java:389-396 ). Esas relaciones son lazy en los modelos, por lo
+                 que puede aparecer LazyInitializationException o comportamiento dependiente
+                 del timing de la transacción.
+                 Las imágenes y recibos se modelan como byte[] dentro de entidades JPA.
+                 Lazy no funciona de forma confiable para byte[] básicos, y el problema se
+                 agrava porque las imágenes se fetchean en consultas de dominio realizando
+                 LEFT JOIN FETCH a.images . Esto carga blobs completos al traer artworks, incluso
+
+                 para listados o vistas donde solo se necesita metadata/id.
+                 En listados de explore se pagina por ids correctamente, pero luego se fuerza
+                 la carga de la colección de imágenes con a.getImages().size() en
+                  ArtworkJpaDao.java:482-484 . Como cada Image contiene el byte[] , esto puede
+
+
+
+
+Devolución TP2                                                                                           21
+
+===== PAGINA 22 =====
+
+                 traer todos los bytes de las imágenes de la pagina solo para inicializar la
+                 relación. Es una ineficiencia importante y contradice la recomendacion de no
+                 usar colecciones lazy grandes como si fueran baratas.
+                 Se manipulan relaciones ManyToMany de alta cardinalidad mediante colecciones
+                 lazy ( contains/add/remove ), haciendo que operaciones puntuales como seguir,
+                 suscribirse, bloquear o pedir notificaciones puedan cargar colecciones
+                 completas.
+                                             arma el árbol de comentarios solo con la página
+                 CommentServiceImpl.java:84-105
+
+                 actual. Si una respuesta pertenece a un padre que no cayo en esa misma
+                 pagina, se descarta en parent == null y no se muestra. La paginación y el
+                 modelo jerárquico están mezclados de forma incorrecta.
+                                                  trae todas las direcciones del usuario solo
+                 UserDirectionServiceImpl.java:28-31
+
+                 para contar si alcanzo el máximo. Hoy el máximo es bajo, pero sigue siendo
+                 un patron ineficiente y acopla una regla de cardinalidad a cargar entidades
+                 completas en vez de usar un COUNT .
+
+           Seguimiento
+           No resta puntos por seguimiento.
+
+           Nota
+           7
+           TP1: 5
+           Promedio: 6
+
+
+           Grupo 14
+           Demo
+                 Falta un CTA que me redirija a explorar torneos al ver que no estoy anotado a
+                 ninguno.
+                 El formato de la fecha en español es MM/DD/YYYY
+
+
+
+Devolución TP2                                                                                   22
+
+===== PAGINA 23 =====
+
+                 Parámetros inválidos en las fechas de torneo me tiran error 405 (probar
+                 cuando pampero esté menos exigido)
+                 Prepopular fechas de partidos para torneos con fecha de inicio de torneo
+                 Aprobar y rechazar solicitudes viejas (entrega 1) causa 405. Para nuevas
+                 solicitudes funciona
+                 Las fechas del cronograma de un torneo son hints: las acciones se pueden
+                 completar sin estar en el rango de fechas.
+
+           Código
+                 Tiene validaciones de ownership de recursos en los DAOs. Por ejemplo, en
+                 MatchJpaDao tiene métodos que validan que el usuario sea el host del match
+                 (duplicando validaciones que tienen a nivel controller).
+                 Algunas sugerencias para su SecurityConfig:
+                    Agrupan endpoints por prefijo y no por regla de seguridad, por lo que
+                    terminan haciendo:
+
+                      .requestMatchers(
+                          mvc.pattern("/prefix/1"),
+                          mvc.pattern("/prefix/2"))
+                      .access(
+                          (auth, ctx) -> {
+                              String uri = ctx.getRequest().getRequestURI();
+                              if (uri.contains("/1"))
+                                  return allow(...);
+                              return allow(...);
+                      })
+
+
+                    Si usan WebExpressionAuthorizationManager pueden aprovechar el SpEL y no
+                    necesitarían de parsear a mano los path params.
+                 Hacen parseo de algunos parámetros ( isTruthyFlag ) o validaciones
+                 (e.g. loginErrorCode comparando strings hardcodeados) que se solucionarían
+                 usando un tipo adecuado. Esto ya había sido marcado en la entrega anterior.
+
+
+Devolución TP2                                                                                 23
+
+===== PAGINA 24 =====
+
+                 Tienen algunas queries n+1 que podrían ser bulk updates, por ejemplo
+                 EmailActionRequestJpaDao.expirePendingByEmailAndActionType .
+
+
+                 Si bien arreglaron la gran mayoría, siguen quedando algunas instancias de
+                 messageSource.getMessage(...) para labels estáticos que deberían resolverse con
+
+                 <spring:message> .
+
+
+                 Sugerencia: Algunos de sus enrich...Model podrían ser campos calculados
+                 (con @Formula o en Java) de sus models, en vez de tener las queries en el Dao.
+
+           Seguimiento
+           No resta puntos por seguimiento
+
+           Nota
+           8
+           TP1: 3
+           Promedio: 5.5
+
+
+
+
+Devolución TP2                                                                                     24
+

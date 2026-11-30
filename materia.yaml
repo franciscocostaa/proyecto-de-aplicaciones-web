@@ -1,13 +1,13 @@
 schema_version: 1
 template_version: "0.1.0"
-configurada: false
+configurada: true
 
 materia:
-  nombre: "Nombre de la materia"
-  slug: "materia"
-  institucion: ""
-  carrera: ""
-  ciclo: ""
+  nombre: "Proyecto de Aplicaciones Web"
+  slug: "paw"
+  institucion: "ITBA"
+  carrera: "Ingeniería Informática"
+  ciclo: "2026-1C"
   idioma: "es"
 
 estudio:
@@ -16,11 +16,11 @@ estudio:
 
 practica:
   guias_son_entregables: false
-  trabajo_grupal_activo: false
+  trabajo_grupal_activo: true
 
 laboratorio:
-  herramienta: "ninguna"
-  dialecto_o_runtime: ""
+  herramienta: "Java 21 + Spring + Maven + PostgreSQL"
+  dialecto_o_runtime: "Spring 5.3 + Spring Security 5.8 (javax), Hibernate/JPA, Jersey 2.x (JAX-RS), SPA (React o Angular)"
 
 fuentes:
   prioridad: ["catedra", "notas", "externo", "conocimiento_general"]
