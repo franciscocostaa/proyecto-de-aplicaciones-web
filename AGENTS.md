@@ -54,6 +54,13 @@ Una orden explícita como `resolvelo`, `dame la respuesta` o `corregí mi soluci
 
 No asumir lenguaje, motor, dialecto o herramienta: leer `laboratorio` en `materia.yaml` y el material oficial.
 
+## Branches
+
+- `main` contiene solo contenido genérico de la materia: material de la cátedra, correcciones de otros cuatrimestres, la wiki compilada y la estructura. Nunca agregar en `main` contenido propio del trabajo de un grupo.
+- Cada grupo trabaja en una branch propia (`<proyecto>-g<NN>`, por ejemplo `botecito-g11`) que sale de `main`. Lo particular del grupo va en `entregas/<proyecto>-g<NN>/` dentro de esa branch.
+- Antes de modificar archivos, revisar en qué branch se está (`git branch --show-current`). Si el cambio es genérico y se está en la branch de un grupo, avisar al usuario y proponer hacerlo en `main`.
+- Las branches de grupo no se mergean a `main`; se actualizan desde `main` con `git merge main` o `git rebase main`.
+
 ## Flujos
 
 - Configuración de la materia: usar `$crear-materia`.
