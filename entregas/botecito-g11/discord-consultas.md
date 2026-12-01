@@ -151,7 +151,7 @@ Usamos `application/vnd.botecito.<entidad>.v1+json` (por ejemplo, `vnd.botecito.
 
 1. **Colecciones:** ¿usan el mismo media type que la entidad (el body es un array de items) o uno propio (`vnd.botecito.item-list.v1+json`)?
 2. **Otras variantes de representación** sobre la misma URN, por ejemplo una versión resumida para los listados (`item-summary.v1+json`). ¿Se aceptan, o solo tiene sentido la variante privada?
-3. **Un media type por operación:** por ejemplo, `PATCH {api}/items/42` con `item-status.v1+json` para activar o desactivar, distinto del de edición. Entendemos que el media type define la representación y no la operación, así que no pensamos usarlo. ¿Es correcto?
+3. **Un media type por operación:** entendemos que el media type define la representación y no la operación, así que no pensamos usarlo (por ejemplo, un `item-status.v1+json` para activar o desactivar). La única excepción sería el flujo de recuperación de contraseña que validamos en clase: `POST {api}/users` con `password-recovery.v1+json` y `{ "email": "..." }`. ¿Ese caso está bien, o conviene otra forma (por ejemplo, `PATCH {api}/users/7` blanqueando la contraseña)?
 4. **Raíz:** ¿le damos un media type propio (`vnd.botecito.root.v1+json`) o alcanza con `application/json`?
 ````
 

@@ -6,6 +6,9 @@
 > También sigue el **material de la cátedra**: el enunciado del TPE final, las slides "REST & HATEOAS" (Pet Store),
 > las slides "Frontend + Spring", la clase 8 (SPA) y las clases 9 y 10 (Jersey).
 >
+> También se revisó contra la wiki del curso (`wiki/temas/*` y las correcciones de finales anteriores `material/externo/X01–X09`),
+> para no repetir errores que ya se les marcaron a otros grupos. Las citas `[X0n]` remiten a esas correcciones y `[P02]` a las slides de REST.
+>
 > ⚠️ **Por qué importa tanto:** según el enunciado, una API que **no siga los lineamientos de REST / HATEOAS vistos en
 > clase** es un **error no recuperable** (se reprueba el TP). También se penalizan las pérdidas de información (la
 > migración no puede perder datos desde la segunda entrega) y la falta de tests de la lógica del cliente.
@@ -141,6 +144,32 @@ Ruteo en `web.xml` para la entrega (slides "Frontend + Spring", adaptado a Jerse
 | `/assets/*`, `/static/*` | Servlet `default` (archivos estáticos del build del SPA) |
 | `/*` | Servlet `index` con `<jsp-file>/index.html</jsp-file>` (rutas del SPA) |
 
+Configuración de Jersey para ese ruteo:
+
+```xml
+<filter>
+  <filter-name>jersey</filter-name>
+  <filter-class>org.glassfish.jersey.servlet.ServletContainer</filter-class>
+  <init-param>
+    <param-name>jersey.config.server.provider.packages</param-name>
+    <param-value>ar.edu.itba.paw.webapp.rest</param-value>
+  </init-param>
+  <!-- Los @Path se resuelven relativos a /api -->
+  <init-param>
+    <param-name>jersey.config.servlet.filter.contextPath</param-name>
+    <param-value>/api</param-value>
+  </init-param>
+  <!-- Sin forwardOn404: un 404 de la API tiene que ser un 404 JSON, no el index.html del SPA -->
+</filter>
+<filter-mapping>
+  <filter-name>jersey</filter-name>
+  <url-pattern>/api/*</url-pattern>
+</filter-mapping>
+```
+
+- **`contextPath=/api`** hace falta al mapear el filtro a `/api/*`; si no, los `@Path` no resuelven bien (wiki: build unificado). La alternativa equivalente es montar `ServletContainer` como **servlet** en `/api/*`.
+- **Sin `forwardOn404`** en `/api/*`: si estuviera, un `GET /api/items/999` inexistente seguiría la cadena y terminaría en el servlet `index`, devolviendo HTML donde el cliente espera un `404` JSON. Las slides "Frontend + Spring" marcan exactamente ese problema.
+
 El `base` de Vite tiene que coincidir con el context path (`/paw-2026a-11/`).
 
 ⚠️ **Sin `JSESSIONID` (indicado en clase):** el servlet `index` sirve `index.html` como si fuera una **JSP**
@@ -194,6 +223,9 @@ Para verificarlo, cargar la app deployada y confirmar que la respuesta **no** tr
 | `image/jpeg`, `image/png` | Imágenes y archivo del comprobante |
 
 - Una colección usa el mismo tipo que su entidad, y el body es un array.
+  ⚠️ **Sin cerrar (duda 8):** una corrección de una final anterior marcó como mal uso que una lista y un recurso individual devuelvan el mismo tipo [X08]. Es un argumento para tener un tipo propio por colección (`item-list.v1+json`), pero el caso criticado mezclaba además entidades distintas, así que no alcanza para cerrarlo.
+- **Un media type define el formato o la vista, nunca la operación** [X01]. Por eso el `PATCH` de un recurso usa siempre el mismo tipo, y las variantes (`user-private`) son vistas de la misma entidad.
+  ⚠️ La excepción es `POST /users` con `password-recovery.v1+json`, que la cátedra aprobó este ciclo aunque elige la operación por el tipo (ver §4.2 y la duda correspondiente).
 - Agregar un campo **no** requiere una versión nueva. Sacar un campo o cambiarle la estructura, sí (`v2`), y se hace entidad por entidad.
 - Las constantes viven en `CustomMediaType` (ya existe).
 
@@ -215,7 +247,8 @@ Todas las entidades **y colecciones** llevan un objeto `_links`, como en las sli
 - Si un `href` es una plantilla de URI, el link lleva `"templated": true`, como pide HAL. El profesor aclaró que las plantillas "en general no las cubrimos" en clase (ver la duda 7).
 - En el resto del documento, `item._links.host` es una abreviatura de `item._links.host.href`.
 - Las **relaciones con otros recursos van solo como link** (`_links.location`, `_links.host`), igual que el `pet` de una `order` en las slides. **No se embeben datos de otra entidad** (ni siquiera el nombre de la ubicación).
-- **Sí se pueden embeber proyecciones**: valores calculados sobre la propia entidad, como `followerCount`, `averageRating` o `reviewCount`. *(Validado en clase.)*
+- **Sí se pueden embeber proyecciones**: valores calculados sobre la propia entidad, como `followerCount` o el resumen de reseñas. *(Validado en clase.)* Los valores relacionados van **agrupados en un objeto**, no como campos sueltos: `"rating": { "average": 4.3, "count": 12 }` [X01].
+  ⚠️ **Sin cerrar:** otra corrección marcó como error conceptual grave que un DTO traiga datos agregados "que varían aunque la entidad no cambió" [X07]. Contradice lo que nos validaron en clase (proyecciones como `followerCount` sí), así que lo mantenemos, pero es un punto a defender.
 - **Nunca se embebe una entidad completa en otra respuesta**: cada entidad vive en una única URN. Si alguna vez hiciera falta embeber, se usa la propiedad reservada de HAL **`_embedded`**, no un campo cualquiera. *(Feedback del profesor.)*
 - Los **bodies de entrada** referencian entidades por URN: `"item": "{api}/items/42"`.
 - **Query params** *(validado en clase)*:
@@ -280,7 +313,7 @@ Para la auth, como en las slides: `401 { "code": "TOKEN_EXPIRED" }` → el clien
 | Excepción | Status |
 |---|---|
 | `ConstraintViolationException` (bean validation), `InvalidSlotException`, `PastSlotException`, `NoAnticipationException`, `OutsideAvailabilityException`, `InvalidPaymentProofException`, `MissingUserNamesException` | `400 Bad Request` |
-| JWT ausente, vencido o inválido | `401 Unauthorized` + `WWW-Authenticate` |
+| JWT ausente, vencido o inválido | `401 Unauthorized` + `WWW-Authenticate: Bearer` (**nunca** `Basic`: hace aparecer el popup nativo del browser, marcado como error grave [X07] [X08]) |
 | `ForbiddenOperationException`, filtro sobre datos ajenos (`?guest=` con otro usuario) | `403 Forbidden` |
 | `ItemNotFoundException`, `UserNotFoundException`, `ReportNotFoundException` | `404 Not Found` |
 | `BookingCollisionException`, `SelfBlockCollisionException`, `IllegalBookingOperationException`, `EmailAlreadyExistsException`, `ReportAlreadyExistsException`, `InactiveItemException` | `409 Conflict` |
@@ -289,6 +322,8 @@ Para la auth, como en las slides: `401 { "code": "TOKEN_EXPIRED" }` → el clien
 | Cualquier otra | `500` (se loguea, no se expone el stacktrace) |
 
 Los mensajes salen del `MessageSource` de Spring, a través del `ContextResolver<ValidationConfig>`.
+
+Un `400` siempre trae un mensaje que la SPA pueda mostrar: un `400` sin mensaje deja al usuario sin forma de seguir (error grave [X07]).
 
 ### 3.6 Status codes de éxito
 
@@ -301,6 +336,22 @@ Los mensajes salen del `MessageSource` de Spring, a través del `ContextResolver
 | Crear una relación que ya existe | `409 Conflict` |
 | `OPTIONS` sobre cualquier recurso | `Allow: GET, PATCH, DELETE…` (lo resuelve Jersey; las slides lo mencionan para descubrir métodos) |
 
+### 3.7 Cache
+
+El enunciado exige **cache busting + cache incondicional** y **cache condicional**, y el cache mal resuelto aparece en 8 de 10 correcciones de finales anteriores (wiki: correcciones de finales). Regla: lo que nunca cambia se cachea incondicionalmente; lo que puede cambiar en la misma URL usa cache condicional.
+
+| Qué | Headers | Por qué |
+|---|---|---|
+| Assets del build (`/assets/*`, `/static/*`, con hash en el nombre) | `Cache-Control: public, max-age=31536000, immutable` | Cache busting + incondicional van **juntos**: sin el `Cache-Control` largo, el hash no sirve (error conceptual grave [X01] [X04]). Se setea con un filtro (`UnconditionalCacheFilter`, clase 8) |
+| `index.html` | `Cache-Control: no-cache` | Es el único archivo sin hash: tiene que revalidarse para que el browser vea los assets nuevos |
+| Imágenes de items (`/items/{id}/images/{imageId}`) y versiones (`/items/{id}/versions/{v}`) | `Cache-Control: public, max-age=31536000, immutable` | Nunca cambian: subir otra imagen o editar el item crea **otro id** |
+| Comprobante de pago (`/bookings/{id}/payment-proof`) | `ETag` + `Cache-Control: private, no-cache` | Se **reemplaza en la misma URL**: con cache incondicional nunca se actualizaría (error conceptual grave [X06]). Es privado |
+| Recursos JSON que cambian (`/items/{id}`, `/users/{id}`, `/bookings/{id}`, catálogos) | `ETag` (cache condicional) | Jersey lo resuelve con `Request.evaluatePreconditions(etag)` → `304 Not Modified` [X02] |
+
+- La SPA **no** manda `Cache-Control: no-cache` ni `Pragma` en sus requests: el que decide qué se cachea es el servidor (error conceptual grave [X05]).
+- Los assets no llevan `Expires: 0` ni `no-store` [X05].
+- Cargar solo las tipografías y variantes que se usan [X01].
+
 ---
 
 ## 4. Autenticación
@@ -308,11 +359,12 @@ Los mensajes salen del `MessageSource` de Spring, a través del `ContextResolver
 ### 4.1 Mecánica
 
 - **Stateless**: `SessionCreationPolicy.STATELESS`, sin cookies, sin remember-me y sin CSRF en `/api/**`. Además, `<%@ page session="false" %>` al principio del `index.html` empaquetado, para que Tomcat no mande `JSESSIONID` al servir el SPA (§3.1).
-- **Cualquier endpoint** que reciba `Authorization` autentica, responde **el recurso pedido** y agrega los tokens en headers:
-  - `Authorization: Basic base64(email:secreto)`. El secreto puede ser la **contraseña** o un **token de mail** (verificación o recuperación), que ya existen en `Users.mailToken`.
-  - `Authorization: Bearer <access>` para el uso normal.
-  - `Authorization: Bearer <refresh>`: si el token es de tipo refresh (claim `typ`), se emite un par nuevo.
-- Headers de respuesta cuando se emiten tokens:
+- **Cualquier endpoint** que reciba `Authorization` autentica el request y responde **el recurso pedido**:
+  - `Authorization: Basic base64(email:secreto)` → **emite** access y refresh. El secreto puede ser la **contraseña** o un **token de mail** (verificación o recuperación), que ya existen en `Users.mailToken`. Las credenciales van **siempre en base64** (mandarlas crudas fue error conceptual grave [X05]).
+  - `Authorization: Bearer <access>` → uso normal. **No emite tokens**: la respuesta no trae ni el access ni el refresh.
+  - `Authorization: Bearer <refresh>` (claim `typ`) → **rota** el par: emite access y refresh nuevos e invalida el usado.
+- **El refresh token viaja solo al loguearse o al rotarlo**, nunca en todas las respuestas: si no, queda expuesto a replay (error grave [X01]). El refresh se hace **reintentando el mismo request que falló** con `401`, no con un request dedicado [X01].
+- Headers de respuesta cuando se emiten tokens (nunca en `Authorization`, que es un header de request [X01] [X02] [X08]):
   - `X-Access-Token: <jwt>`, que dura poco (minutos).
   - `X-Refresh-Token: <jwt>`, que dura días.
 - **Quién soy** *(decidido en clase)*: el JWT lleva la **URN del usuario autenticado** como claim (`"user": "{api}/users/7"`). La SPA decodifica el payload (es base64) y obtiene su URN sin un `/me` (§6.2).
@@ -368,6 +420,9 @@ Refresh
 ```
 
 > El token de mail **sirve una sola vez** (se consume al usarlo, como hoy en `verifyEmail` y `resetPassword`), pero es un **login completo**: emite access y refresh normales, no un permiso limitado a cambiar la contraseña. *(Indicado en clase.)*
+> Además de que no se haya usado, se valida que **no esté vencido** (`Users.mailTokenEmittedAt` + TTL) [X03].
+>
+> ⚠️ **Riesgo conocido:** en una final anterior se criticó un reseteo de contraseña "con magic strings en la password + headers ad-hoc" y un `POST` que cambiaba de operación según el mime type [X01]. Nuestro flujo (`POST /users` con `password-recovery.v1+json` y Basic `email:token`) es el que **aprobó la cátedra este ciclo**, así que se mantiene, pero conviene confirmarlo y tener la justificación lista (ver dudas).
 > Esto implica separar en `UserService` la parte de "validar token" de la parte de "aplicar cambio": hoy `resetPassword(token, pass)` hace las dos cosas juntas.
 
 ---
@@ -506,7 +561,7 @@ Una transición inválida para el estado actual da `409`, y un rol incorrecto, `
 | Método | URL | Content-Type (req) | Auth | Descripción |
 |---|---|---|---|---|
 | `PUT` | `/bookings/{id}/payment-proof` | `multipart/form-data` (`file`, `guestMessage`) | 👤 guest | Sube o reemplaza → `201` / `200`. El booking pasa a `PAID`. |
-| `GET` | `/bookings/{id}/payment-proof` | — | 👤 | El archivo (`image/*`). |
+| `GET` | `/bookings/{id}/payment-proof` | — | 👤 | El archivo (`image/*`), con `ETag` (cache condicional, §3.7): se reemplaza en la misma URL. Antes de subirlo → `404`. |
 
 Los mensajes del flujo de pago (`guestPaymentMessage`, `hostPaymentMessage`) y la fecha de subida son **datos de la reserva** (§7). No hace falta un media type propio para el comprobante.
 
@@ -518,7 +573,7 @@ Los mensajes del flujo de pago (`guestPaymentMessage`, `hostPaymentMessage`) y l
 | `POST` | `/reviews` | `review.v1` | 🔑 guest | `{ booking: URN, target: "ITEM" \| "USER", rating, comment }` → `201`. |
 | `GET` | `/reviews/{id}` | — | 🌐 | Una reseña. |
 
-El promedio y la cantidad de reseñas son **campos del item y del usuario** (`averageRating`, `reviewCount`), no metadata de la lista.
+El promedio y la cantidad de reseñas son una **proyección** del item y del usuario, agrupada en un objeto (`rating: { average, count }`), no metadata de la lista.
 
 ### 5.7 Denuncias — `/items/{id}/reports`
 
@@ -707,6 +762,9 @@ DELETE report._links.item                       → borrar la publicación
 - Nunca se arma una URL concatenando un id. Si hace falta uno que no vino en un link, **falta un link en la API**.
 - Se compara por `self` (por ejemplo, `item._links.host === myUserUrn`), nunca por ids.
 - Para paginar se sigue `Link rel="next"`, sin calcular `page + 1`.
+- **Un solo cliente HTTP central** (interceptor, por ejemplo de Axios o `fetch` envuelto) que agrega el `Authorization`, guarda los tokens y reintenta con el refresh ante un `401`. Nada de llamadas a la API mezcladas con los componentes (error grave de diseño [X05]).
+- **La URL refleja el estado:** filtros, página y tabs en la URL, para que refrescar, compartir, bookmarkear y back/forward funcionen (error grave [X05] [X02]). Refrescar cualquier ruta no puede dar `404`.
+- Un `401` se maneja en la SPA (refresh o pantalla de login), nunca con el popup nativo del browser [X07] [X08].
 - El router de la SPA puede usar ids en sus propias rutas (`/boats/42`), pero al hablar con la API usa la URN.
   Una forma simple de cumplirlo: la ruta de la SPA guarda la URN codificada, o la SPA la reconstruye **solo** a partir de `root._links.items`.
 
@@ -726,8 +784,7 @@ DELETE report._links.item                       → borrar la publicación
   "difficulty": 3,
   "status": "ACTIVE",
   "timezone": "America/Argentina/Buenos_Aires",
-  "averageRating": 4.3,
-  "reviewCount": 12,
+  "rating": { "average": 4.3, "count": 12 },
   "createdAt": "2026-05-02T14:10:00Z",
   "availability": [
     { "weekday": "SATURDAY", "startTime": "10:00", "endTime": "18:00" }
@@ -748,7 +805,7 @@ DELETE report._links.item                       → borrar la publicación
 }
 ```
 
-- `averageRating` y `reviewCount` son **proyecciones** (se pueden embeber). La ubicación y el tipo van **solo como link**: el nombre lo resuelve el cliente siguiendo el link (son catálogos chicos y cacheables).
+- `rating` es una **proyección** agrupada en un objeto [X01]. La ubicación y el tipo van **solo como link**: el nombre lo resuelve el cliente siguiendo el link (son catálogos chicos y cacheables).
 - Para crear o editar (`POST /items`, `PATCH /items/42`) se manda la misma forma, con `location` y `type` como referencias, y sin `_links` ni rating. Las imágenes se agregan aparte (§5.4).
 
 ### Usuario pidiéndose a sí mismo (`application/vnd.botecito.user-private.v1+json`)
@@ -763,13 +820,13 @@ DELETE report._links.item                       → borrar la publicación
   "preferredLanguage": "es",
   "verified": true,
   "followerCount": 18,
-  "averageRating": 4.6,
+  "rating": { "average": 4.6, "count": 31 },
   "_links": { "…": "ver §6.2" }
 }
 ```
 
 - La versión pública (`user.v1+json`) es la misma sin `email`, `phone`, `paymentAlias`, `preferredLanguage` ni `verified`.
-- `followerCount` y `averageRating` son proyecciones.
+- `followerCount` y `rating` son proyecciones.
 - `password` **nunca** sale: se acepta en `POST` y `PATCH`, pero el getter del DTO devuelve `null` (o se usa un DTO de entrada separado).
 
 ### Reserva (`application/vnd.botecito.booking.v1+json`)
@@ -893,13 +950,16 @@ DELETE report._links.item                       → borrar la publicación
 
 ### Fase 0 — Infraestructura
 
-- [ ] `web.xml`: el filtro de Jersey pasa a `/api/*` y apunta a los paquetes `webapp.rest.controller` y `webapp.rest.mapper`. La SPA se sirve en `/*` (el bloque comentado que ya está).
+- [ ] `web.xml`: el filtro de Jersey pasa a `/api/*` con `jersey.config.servlet.filter.contextPath=/api` y **sin** `forwardOn404` (§3.1), apuntando a los paquetes `webapp.rest.controller` y `webapp.rest.mapper` (los mappers **no** van en el package de seguridad [X07]). La SPA se sirve en `/*` (el bloque comentado que ya está).
 - [ ] `WebAuthConfig` stateless:
   - filtro JWT (Basic con contraseña o token de mail, Bearer access y Bearer refresh)
   - emisión de `X-Access-Token` y `X-Refresh-Token`, con los claims `user` (URN) y `tokenVersion`
   - los tokens **no** se guardan en la base; se revocan subiendo `tokenVersion` al cambiar el rol (o la contraseña)
   - sin form login, remember-me ni CSRF
-  - `401` y `403` en JSON (`AuthenticationEntryPoint` y `AccessDeniedHandler`)
+  - `401` y `403` en JSON (`AuthenticationEntryPoint` y `AccessDeniedHandler`), con `WWW-Authenticate: Bearer`, nunca `Basic`
+  - endpoints públicos con `permitAll()`, **no** con `web.ignoring()`: si se ignoran, se saltean CORS y el refresh de tokens [X04]
+  - credenciales validadas con `UserDetailsService`; nada de `BadCredentialsException` lanzadas a mano ni chequeos de permisos en los recursos [X04] [X05] [X07]
+  - sin CORS abierto (el SPA se sirve desde el mismo WAR) y nunca `localhost` en producción [X01] [X08]
 - [ ] `ContextResolver<ValidationConfig>` conectado al `MessageSource`, con `message = "{…}"` explícito en los DTOs.
 - [ ] Un `ExceptionMapper` por excepción (tabla §3.5).
 - [ ] Helpers:
@@ -907,6 +967,8 @@ DELETE report._links.item                       → borrar la publicación
   - un helper de paginación (`Link` + `X-Total-Count`)
   - un parser de URN → id para los bodies y para los filtros `?item=` y `?user=`
 - [ ] Verificar que MOXy serialice los `application/vnd.*+json`. Si no, registrar el provider para esos tipos o pasar a Jackson.
+- [ ] Cache (§3.7): filtro de cache incondicional para `/assets/*` y `/static/*`, `immutable` en imágenes y versiones, y `ETag` con `Request.evaluatePreconditions` en los recursos que cambian y en el comprobante.
+- [ ] Fechas en ISO 8601 (no arrays) y enums en vez de números mágicos en todos los DTOs [X01].
 
 ### Fase 1 — Lectura pública
 
@@ -952,7 +1014,8 @@ DELETE report._links.item                       → borrar la publicación
 - [ ] Borrar `controller/*`, `form/*`, `presentation/*`, `GlobalExceptionHandler`, `GlobalModelAdvice`, `ToastMessageCodesAdvice`, `ErrorsController`, JSPs y tags.
 - [ ] Borrar el `ViewResolver`, `@EnableWebMvc`, el `DispatcherServlet` y los `error-page` del `web.xml`.
 - [ ] Sacar las dependencias `spring-webmvc`, `jstl` y `spring-security-taglibs`.
-- [ ] Borrar `docs/openapi.yaml` y `docs/endpoints.md` viejos, o reemplazarlos por este diseño.
+- [ ] **Documentar la API completa** reemplazando `docs/openapi.yaml` y `docs/endpoints.md` por este diseño: todos los recursos, media types, query params de cada colección y links. Un catálogo sin query params o sin las entidades anidadas cuenta como incompleto [X09].
+- [ ] Que no quede nada de Spring Web ni JSPs en el repo después de la migración [X04] [X05].
 
 Los endpoints deberían quedar de pocas líneas: validar → llamar al service → `Response.ok/created/noContent`.
 Si alguno necesita lógica, falta un método en el service.

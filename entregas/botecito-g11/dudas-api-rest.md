@@ -5,6 +5,8 @@
 >
 > Entre corchetes, de dónde sale cada alternativa (por ejemplo, **[GTG, MNM]**). Las abreviaturas están en [`fuentes-dudas.md`](fuentes-dudas.md).
 >
+> **📚 Wiki:** notas que salen de la wiki del curso (correcciones de finales anteriores `[X0n]` y slides `[P02]`). Son **argumentos**, no cierran la duda: lo que valide la cátedra este ciclo manda.
+>
 > Las dudas mantienen su número original. Abiertas (para preguntar): 2, 7, 8, 10, 12, 15 y 18. Al final están las **decididas por el grupo** y las **resueltas en clase**.
 
 ---
@@ -23,6 +25,9 @@
 ## Confirmar rápido
 
 - [ ] **Nada de operaciones sobre colecciones filtradas** (`PATCH /x?filtro=`): varios cambios = N operaciones individuales.
+  - 📚 Wiki: coincide. Un `PATCH` a una colección para "marcar todo como leído" se corrigió como incorrecto [X01].
+- [ ] **Pedir el mail de recuperación con `POST /users` y el media type `password-recovery.v1+json`** sigue siendo válido.
+  - 📚 Wiki: ⚠️ **contradice algo ya validado.** El flujo lo aprobó la cátedra este ciclo, pero en una final anterior se marcó como no RESTful que un endpoint "haga cosas distintas según el mime type enviado" y un reseteo "con magic strings en la password + headers ad-hoc" [X01]. Otra corrección propuso como alternativa un `PATCH /users/{id}` que blanquea la contraseña [X03]. Conviene confirmar que nuestro flujo no cae en eso.
 
 > **Notas:**
 
@@ -52,6 +57,8 @@ El flujo del token por mail ya está resuelto (ver **Resueltas en clase**). Qued
   - **[RYD]** Un descriptor por recurso: `{ href, itemTemplate, queryParams[] }`.
   - **[APU]** Sin raíz: el cliente conoce las colecciones principales, y los nombres de los filtros quedan documentados en el media type.
 
+- 📚 **Wiki:** un catálogo de la API "sin query params o sin las entidades anidadas" se marcó como incompleto [X09]. Es un argumento para que los filtros sean descubribles (plantillas) o, como mínimo, estén documentados. No decide entre las opciones.
+
 > **Respuesta:**
 
 ### 8. Media types
@@ -61,6 +68,12 @@ El flujo del token por mail ya está resuelto (ver **Resueltas en clase**). Qued
   - **[RYD, GTG]** **Variantes de representación** sobre la misma URN: `summary` para listados, `private` para el dueño o el admin. *(La variante `private` para uno mismo ya se validó en clase, ver duda 4. Queda saber si se aceptan otras, como `summary`.)*
   - **[GTG]** Usar `application/json` donde no aporta versionar (por ejemplo, la raíz).
   - **[MNM, EQU]** **Un media type por operación** sobre la misma URN: por ejemplo, `PATCH /items/{id}` con `item-status.v1+json` para activar o desactivar, distinto del de edición, o `GET /items` con un tipo propio para "items con denuncias pendientes". Choca con "un media type define la representación, no la operación", así que conviene confirmar si se acepta.
+
+- 📚 **Wiki:**
+  - **Media type por operación:** "el mime type sólo define el formato de la data"; elegir la operación por el tipo se marcó como API no RESTful [X01]. Apoya no usarlo (lo que proponíamos), con la salvedad del flujo de recuperación aprobado (ver *Confirmar rápido*).
+  - **Variantes de vista:** el mime type define "qué vista del usuario quiero recuperar" [X01]. Es un argumento a favor de aceptar variantes como `summary`.
+  - **Colecciones:** se marcó como mal uso que `/users` (lista) y `/users/{id}` devuelvan el mismo `vnd.user.v1+json` [X08]. Es un argumento para un tipo propio por colección, contrario a lo que proponemos, pero el caso criticado además mezclaba entidades distintas (`/users/{id}/books` con el tipo de usuario).
+  - **Un solo tipo para todo** "no es superior a `application/json`" [X04].
 
 > **Respuesta:**
 
@@ -76,6 +89,8 @@ El flujo del token por mail ya está resuelto (ver **Resueltas en clase**). Qued
   - **[APU, GTG]** Colgar la relación del item: `POST /items/42/favourites` **sin body**, tomando el usuario del JWT. Lo descartamos, porque la URL dependería de quién llama.
 - ✅ **Validado en clase:** `GET /users/{id}/favourites` **no puede devolver botes**; devolver **relaciones** (como proponemos) está bien. Queda abierto cómo se crea y se borra.
 - **Duda relacionada:** además de la lista de relaciones, ¿podemos tener `GET /items?favouritedBy=7` para la pantalla con búsqueda y orden? ¿O es duplicar?
+
+- 📚 **Wiki:** una corrección dijo que `POST /users/{id}/favorites/{restaurantId}` "debiera ser un `PUT`, ya que crea o reemplaza en la URN dada" [X02]. Es un argumento a favor de la alternativa `PUT` cuando la URN de la relación se conoce. Nuestro `POST` a la colección no comete ese error, así que no cierra la duda.
 
 > **Respuesta:**
 
@@ -99,6 +114,11 @@ El grupo duda entre estas dos opciones:
 - **Alternativa:**
   - **[RTS, MNM]** **Atributo:** se sube el binario a un recurso de archivos (`POST /images` multipart → `201` + `Location` + el id) y después se hace `PATCH /bookings/{id} { paymentProof, guestMessage }` con esa referencia.
 
+- 📚 **Wiki:** argumentos a favor de la **propuesta** (sub-recurso), sin cerrarla:
+  - En las slides, los archivos binarios pasan de campos con URLs sueltas (`photoUrls`) a **sub-recursos navegables** (`/pets/{id}/images`) [P02, p. 19].
+  - En una final se marcó que subir un comprobante hiciera "un `PATCH` al request con `documentId`", un atributo que no existía en el recurso y que no era URN [X01]. Si se elige la alternativa, el atributo tiene que existir en la representación de la reserva y referenciarse por URN.
+  - No cierra porque en otra consulta con el profe (de otro grupo) se indicó modelar la foto de perfil como atributo.
+
 > **Respuesta:**
 
 ### 18. Publicar un item con imágenes
@@ -107,6 +127,8 @@ El item tiene que existir antes que sus imágenes (`/items/{id}/images`).
 - **Alternativas:**
   - **[APU, RYD, YML, AMD]** Un `POST /items` multipart con el JSON y las imágenes juntos.
   - **[MNM, RTS]** **Subir primero las imágenes a un recurso propio** (`POST /images` → `201` + id) y crear el item ya con sus referencias (`POST /items { …, images: [15, 16] }`), sin el paso inactivo. Es distinto del sub-recurso que muestran las slides, así que conviene preguntar si también se acepta.
+
+- 📚 **Wiki:** las slides modelan las imágenes como sub-colección del recurso (`POST /pets/{id}/images` → `201` + `Location`) [P02]. Eso apoya la propuesta y la alternativa multipart frente a subir a un `/images` global, pero no dice cómo publicar un recurso que necesita imágenes para existir.
 
 > **Respuesta:**
 
@@ -118,15 +140,18 @@ Estas no se preguntan: las resolvimos entre nosotros. Entre corchetes, la opció
 
 ### 11. Suscripciones (seguir usuarios) → **propuesta**
 La relación vive **del lado del que se suscribe**: `POST /users/7/subscriptions { user }`, `DELETE /users/7/subscriptions/12`. Los seguidores se listan como `/users?subscribedTo=12`.
+- 📚 Wiki: coincide. Se corrigieron URLs que dependen de quién pregunta, como un `DELETE` sobre `/shows/{id}/follows` sin id [X04] [X06].
 
 ### 13. Bloqueos horarios del dueño → **propuesta**
 Sub-recurso `/items/{id}/blocks/{blockId}` con `POST` / `PATCH` / `DELETE` individuales, aunque internamente sean bookings.
 
 ### 14. Reseñas → **propuesta**
 Colección propia: `POST /reviews { booking, target, rating, comment }` y `GET /reviews?item=&host=&booking=`.
+- 📚 Wiki: coincide. Se corrigió crear una reseña con un query param (`reviewFor`) en vez de un JSON en `POST /reviews` [X08].
 
 ### 16. Versiones del item y datos de la reserva → **[PRO]**
 **Se exponen las versiones** como recurso de solo lectura (`/items/{id}/versions/{v}`, inmutable), y la reserva las linkea (`_links.itemVersion`) en vez de copiar el título y el precio: copiarlos sería embeber datos de otra entidad. La reserva solo agrega una proyección propia, `totalPrice`.
+- 📚 Wiki: coincide. Que un DTO traiga datos de otra entidad que no se pueden editar por esa URN fue error conceptual grave [X07].
 
 ### 17. Disponibilidad calculada → **propuesta**
 Recurso de solo lectura calculado: `GET /items/{id}/availability?from=&to=`.
@@ -149,6 +174,7 @@ El Basic `email:token` del mail **sirve una sola vez** (el token se consume), pe
 ### 3. Referencias a otras entidades: ¿id o URN?
 - Los filtros que dependen de una relación ("mis botes" y similares) los arma el server, y el cliente **usa el link completo tal cual**, sin armar `atributo={URN}`.
 - Los filtros de valores simples (por ejemplo, `color=5`; en Botecito, ubicación o tipo) **el frontend los puede completar a mano con el id**.
+- 📚 Wiki: para los **bodies** (que la clase no cubrió), la cátedra corrigió en una final: "lo correcto sería que la API hable siempre en términos de URNs de recursos en los bodies de requests" [X01]. Apoya lo que proponemos (URN en el body). Ojo: otro grupo de este ciclo anotó que el profe le pidió id en el body, así que no lo damos por cerrado.
 
 ### 4. Datos privados en la misma URN → **[APU]**
 **Media type distinto** para el usuario pidiéndose a sí mismo (`user-private.v1+json`) vs. el resto (`user.v1+json`), sobre la misma URN `GET /users/{id}`.
@@ -161,6 +187,7 @@ El Basic `email:token` del mail **sirve una sola vez** (el token se consume), pe
 
 ### 9. Valores calculados (`averageRating`, `reviewCount`, `followerCount`)
 Se resuelve con la respuesta a la duda 6: son **proyecciones**, así que pueden ir como campos de la entidad (lo que proponíamos).
+- ⚠️ 📚 Wiki: **contradice lo validado.** Una corrección marcó como error conceptual grave un DTO con datos agregados "que varían aunque la entidad no cambió" [X07]. Lo mantenemos porque en clase se validaron las proyecciones, y las agrupamos en un objeto (`rating: { average, count }`), como pidió otra corrección [X01].
 
 ### Feedback del profesor a la propuesta vieja (`api-rest-md`)
 - **Usar HAL, no mezclarlo con Siren.** Las acciones de Siren son redundantes en una API REST: si una operación consulta o modifica estado lo dice el método HTTP.
