@@ -8,6 +8,25 @@ Template Git-native para convertir el material de una materia en una wiki manten
 
 Está inspirado en el patrón [LLM Wiki de Andrej Karpathy](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f) y en proyectos comunitarios documentados en [referencias e influencias](docs/referencias.md), con una capa específica para educación.
 
+## Cómo trabajamos: `main` y una branch por grupo
+
+Este repositorio es la wiki para el final de PAW. Se usa con dos niveles:
+
+- **`main` tiene solo lo genérico**, lo que le sirve a cualquier grupo: el material de la cátedra (presentaciones de teoría y práctica, enunciados), las correcciones y devoluciones de otros cuatrimestres, la wiki compilada (`wiki/`) y la estructura del repo. No lleva nada propio del trabajo de un grupo.
+- **Cada grupo trabaja en su propia branch**, que sale de `main`. Ahí van las cuestiones particulares de su proyecto: diseño de la API, dudas para la cátedra, decisiones, notas de reuniones y el resto de la entrega, dentro de `entregas/<proyecto>-g<NN>/`. Por ejemplo, `botecito-g11` es la branch del grupo 11 (Botecito).
+
+Reglas:
+
+1. **Lo genérico entra por `main`.** Si en la branch de un grupo aparece algo que sirve a todos (una corrección de otro cuatrimestre, una presentación, una página de la wiki), se agrega en `main` y no en la branch.
+2. **Las branches de grupo no se mergean a `main`.** Para traer lo nuevo de `main`, cada grupo actualiza su branch con `git merge main` (o `git rebase main`).
+3. **El nombre de la branch** es `<proyecto>-g<NN>`, en minúsculas: el nombre del proyecto y el número de grupo con dos dígitos.
+
+```bash
+git checkout main && git pull
+git checkout -b miproyecto-g07        # crear la branch del grupo
+git merge main                        # más adelante, traer lo nuevo de main
+```
+
 ## Qué resuelve
 
 - Codex, Claude Code y otros agentes reciben las mismas reglas desde la raíz.
