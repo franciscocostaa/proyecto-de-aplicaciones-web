@@ -24,8 +24,6 @@
 
 ## Confirmar rápido
 
-- [ ] **Nada de operaciones sobre colecciones filtradas** (`PATCH /x?filtro=`): varios cambios = N operaciones individuales.
-  - 📚 Wiki: coincide. Un `PATCH` a una colección para "marcar todo como leído" se corrigió como incorrecto [X01].
 - [ ] **Pedir el mail de recuperación con `POST /users` y el media type `password-recovery.v1+json`** sigue siendo válido.
   - 📚 Wiki: ⚠️ **contradice algo ya validado.** El flujo lo aprobó la cátedra este ciclo, pero en una final anterior se marcó como no RESTful que un endpoint "haga cosas distintas según el mime type enviado" y un reseteo "con magic strings en la password + headers ad-hoc" [X01]. Otra corrección propuso como alternativa un `PATCH /users/{id}` que blanquea la contraseña [X03]. Conviene confirmar que nuestro flujo no cae en eso.
 
@@ -142,8 +140,11 @@ Estas no se preguntan: las resolvimos entre nosotros. Entre corchetes, la opció
 La relación vive **del lado del que se suscribe**: `POST /users/7/subscriptions { user }`, `DELETE /users/7/subscriptions/12`. Los seguidores se listan como `/users?subscribedTo=12`.
 - 📚 Wiki: coincide. Se corrigieron URLs que dependen de quién pregunta, como un `DELETE` sobre `/shows/{id}/follows` sin id [X04] [X06].
 
-### 13. Bloqueos horarios del dueño → **propuesta**
-Sub-recurso `/items/{id}/blocks/{blockId}` con `POST` / `PATCH` / `DELETE` individuales, aunque internamente sean bookings.
+### 13. Bloqueos horarios del dueño → **por día**
+El recurso es **el día**: `GET` / `PUT` / `DELETE /items/{id}/blocks/{date}`. Un `PUT` reemplaza todos los bloqueos de esa fecha juntos (`{ "ranges": [{ "startTime", "endTime" }] }`), y el día se valida completo: si algo falla, no se aplica nada. Internamente siguen siendo bookings.
+- Es REST porque el día tiene URL propia (`/blocks/2026-12-06`); no es un `PUT` sobre una colección filtrada (`/blocks?date=…`).
+- Reemplaza a la propuesta original (operaciones individuales por id del bloqueo) y a las alternativas **[EQU]**, **[YML, RTS]** y **[RYD]**.
+- Con esto deja de hacer falta confirmar "nada de operaciones sobre colecciones filtradas": era la duda de cómo guardar varios cambios de un día, y ahora el día es un recurso propio. 📚 Wiki: igual coincide con la regla, porque un `PATCH` a una colección para "marcar todo como leído" se corrigió como incorrecto [X01].
 
 ### 14. Reseñas → **propuesta**
 Colección propia: `POST /reviews { booking, target, rating, comment }` y `GET /reviews?item=&host=&booking=`.

@@ -62,7 +62,7 @@ Por eso choca con casi todas las reglas.
 | Verbos en el path | `POST /admin/reports/{id}/dismiss`, `POST /admin/reports/{id}/delete-publication`, `POST /items/{id}/report`, `POST /settings/password-recovery`, `GET /verify-email/{token}` | R1 | `DELETE /items/{id}/reports/{reportId}`, `DELETE /items/{id}`, `POST /items/{id}/reports`, `POST /users` (forgot), flujo de auth de la cátedra |
 | URLs que dependen de quién pregunta | `/my-boats`, `/favourites`, `/settings`, `/bookings/outgoing`, `/bookings/incoming` | R2 | Filtros sobre colecciones canónicas: `/items?host=7`, `/items?favouritedBy=7`, `/users/7`, `/bookings?guest=7`, `/bookings?host=7` |
 | La misma entidad en varias URLs | `/my-boats/{id}` ≡ `/items/{id}`; `/profiles/{id}` ≡ `/users/{id}`; `POST /bookings/{id}/payment` + `GET /bookings/{id}/payment-proof` | R2 | Una sola URN por entidad |
-| Un ID que significa otra cosa | `/blocks/{id}` recibe el **id del item**, no el del bloqueo | R2 | `/items/{itemId}/blocks/{blockId}` |
+| Un ID que significa otra cosa | `/blocks/{id}` recibe el **id del item**, no el del bloqueo | R2 | `/items/{itemId}/blocks/{date}` (los bloqueos de un día) |
 | Rol en la URL | `/admin/reports` | R2 | `/items?reported=true` y `/items/{id}/reports`, con autorización por rol |
 | Paginación en el body | `ItemsPageDTO { items, pagination, links }`, `BookingsPageDTO`, `ReportsPageDTO`… | R4, R5 | Body = `[ … ]`, header `Link` y `X-Total-Count` |
 | Links relativos | `href: /api/items/42` | R6 | `https://…/paw-2026a-11/api/items/42` (`uriInfo.getBaseUriBuilder()`) |
@@ -103,7 +103,7 @@ Es posterior al yaml, incorpora feedback de la clase y **está más cerca**: usa
 | `POST /bookings` con `boatLink` en el body | ✅ Correcto: la referencia es una URN. | `{ "item": "{api}/items/42", … }` |
 | **¿Puedo meter el comprobante de pago en la respuesta del booking?** | **Los mensajes y la fecha sí, como datos de la reserva** (campos propios, no un objeto embebido: las entidades no se embeben). **El archivo no**: es binario y tiene su propio content type, así que se linkea. | Booking con `guestPaymentMessage`, `hostPaymentMessage`, `paymentProofUploadedAt` + `_links.paymentProof` → archivo |
 | `PATCH /bookings/{id}` con `{status, msg, file}` | Mandar un archivo por PATCH obliga a usar multipart en un PATCH, y mezcla dos recursos. Subir el archivo es crear o reemplazar el comprobante. | `PATCH /bookings/{id} {status, hostMessage}` · `PUT /bookings/{id}/payment-proof` |
-| **Self-blocks: ¿cuentan como `/bookings`?** | En la base sí (bookings con `guest == host`), pero en la API conviene separarlos. Un bloqueo no tiene guest, pago, reseña ni transiciones, y no debería aparecer en `GET /bookings?host=7`. Si fueran bookings, `POST /bookings` tendría dos comportamientos según quién llama. El id interno puede seguir siendo el del booking. | `/items/{id}/blocks/{blockId}` |
+| **Self-blocks: ¿cuentan como `/bookings`?** | En la base sí (bookings con `guest == host`), pero en la API conviene separarlos. Un bloqueo no tiene guest, pago, reseña ni transiciones, y no debería aparecer en `GET /bookings?host=7`. Si fueran bookings, `POST /bookings` tendría dos comportamientos según quién llama. Internamente siguen siendo bookings. | `/items/{id}/blocks/{date}` (los bloqueos de un día, §5.3) |
 | Reviews con `?target_type=&target_id=` | Funciona, pero expone ids "sueltos" y no se lee bien. Con un filtro por relación alcanza. | `GET /reviews?item=42` · `?host=7` · `?booking=99` |
 | `GET /reviews/{id}` → `{self, revLink, user, booking}` | `self` **es** el link de la review: no hace falta un `revLink` aparte. Pasa lo mismo con `boatLink`, `fwLink` y `repLink` en las otras relaciones. | `_links: { self, author, booking, item }` |
 | Favoritos: lista de relaciones `[{self, boatLink, user}]` + `POST` con `boatLink` | ✅ Correcto: es la opción "la relación es una entidad propia" de la clase. | Adoptado tal cual (§5.2) |
@@ -210,7 +210,7 @@ Para verificarlo, cargar la app deployada y confirmar que la respuesta **no** tr
 | `application/vnd.botecito.item.v1+json` | Publicación (bote) |
 | `application/vnd.botecito.item-version.v1+json` | Versión de una publicación (inmutable) |
 | `application/vnd.botecito.availability.v1+json` | Disponibilidad calculada de un item |
-| `application/vnd.botecito.block.v1+json` | Bloqueo horario del dueño |
+| `application/vnd.botecito.blocked-day.v1+json` | Bloqueos del dueño en un día (sub-recurso del item) |
 | `application/vnd.botecito.booking.v1+json` | Reserva (incluye la metadata del comprobante) |
 | `application/vnd.botecito.review.v1+json` | Reseña |
 | `application/vnd.botecito.report.v1+json` | Denuncia |
@@ -506,17 +506,30 @@ Reglas de filtros:
 |---|---|---|---|
 | `GET` | `/items/{id}/availability?from=&to=` | 🌐 | Días ofrecidos y franjas libres u ocupadas en el rango (reemplaza `offeredDates`, `occupiedDates` y `offeredTimesByDate`). |
 
-**Bloqueos del dueño** (en la base son bookings con `guest == host`; en la API, un recurso aparte, ver §2.3):
+**Bloqueos del dueño, por día** *(decidido por el grupo)*. En la base son bookings con `guest == host`; en la API, un recurso aparte (ver §2.3). El recurso es **el día**: los bloqueos de una fecha se leen y se reemplazan juntos.
 
-| Método | URL | Auth | Descripción |
-|---|---|---|---|
-| `GET` | `/items/{id}/blocks?date=` | 👤 | Bloqueos del día (o de todos los próximos). |
-| `POST` | `/items/{id}/blocks` | 👤 | Crear un bloqueo `{date, startTime, endTime}` → `201`. |
-| `PATCH` | `/items/{id}/blocks/{blockId}` | 👤 | Mover o redimensionar → `200`. |
-| `DELETE` | `/items/{id}/blocks/{blockId}` | 👤 | Borrar → `204`. |
+| Método | URL | Content-Type (req) | Auth | Descripción |
+|---|---|---|---|---|
+| `GET` | `/items/{id}/blocks` | — | 👤 | Días próximos que tienen bloqueos, paginados (lista de links a cada día). |
+| `GET` | `/items/{id}/blocks/{date}` | — | 👤 | Los bloqueos de ese día. Un día sin bloqueos devuelve `ranges: []`. |
+| `PUT` | `/items/{id}/blocks/{date}` | `blocked-day.v1` | 👤 | Reemplaza **todos** los bloqueos del día → `200` + el día actualizado. |
+| `DELETE` | `/items/{id}/blocks/{date}` | — | 👤 | Libera el día (equivale a un `PUT` con `ranges: []`) → `204`. |
 
-> `BookingService.saveSelfBlockChanges(...)` se reutiliza tal cual con listas de un solo elemento. La pantalla
-> "gestionar disponibilidad" se arma con `availability` + `blocks` + `GET /bookings?item={id}`.
+```json
+PUT {api}/items/42/blocks/2026-12-06
+{
+  "ranges": [
+    { "startTime": "10:00", "endTime": "12:00" },
+    { "startTime": "15:00", "endTime": "18:00" }
+  ]
+}
+```
+
+- **Por qué es REST y no una operación sobre una colección filtrada:** el día tiene su propia URL (`/blocks/2026-12-06`, no `/blocks?date=2026-12-06`), así que el `PUT` reemplaza un recurso completo, igual que el `PUT` de la galería (§5.4).
+- **Todo o nada:** el día se valida completo (mínimo 2 h, separación de 30 min, sin solapamientos, dentro de la disponibilidad, sin chocar con reservas). Si algo falla, no se aplica nada (`400` o `409`). Es lo que hace hoy la pantalla, que guarda el día entero de una vez.
+- **Los bloqueos sueltos no tienen URL propia** ni se expone su id interno: solo existen como rangos dentro de su día.
+- **Implementación:** un método de service nuevo, `replaceSelfBlocks(itemId, ownerId, date, ranges)`, que calcula la diferencia contra lo guardado (altas, cambios y bajas) y reutiliza la lógica de `BookingService.saveSelfBlockChanges(...)`. Esa diferencia la calcula el service, no el recurso.
+- La pantalla "gestionar disponibilidad" se arma con `availability` + `blockedDay` + `GET /bookings?item={id}`.
 
 ### 5.4 Imágenes — `/items/{id}/images`
 
@@ -679,7 +692,7 @@ GET /  (root)
 │                        ├── reports ──────► [report] (POST denunciar · GET admin)
 │                        ├── versions ─────► [item-version] (currentVersion ─► la actual)
 │                        ├── availability ─► availability
-│                        └── blocks ───────► [block] (solo dueño)
+│                        └── blocks ───────► [día con bloqueos] (solo dueño; blockedDay ─► un día)
 ├── users  (POST registro / recovery)
 │     claim "user" del JWT ─► user (yo)
 │                        ├── items ────────► [item] (mis botes)
@@ -800,7 +813,8 @@ DELETE report._links.item                       → borrar la publicación
     "versions":     { "href": "{api}/items/42/versions" },
     "currentVersion": { "href": "{api}/items/42/versions/3" },
     "availability": { "href": "{api}/items/42/availability{?from,to}", "templated": true },
-    "blocks":       { "href": "{api}/items/42/blocks{?date}", "templated": true }
+    "blocks":       { "href": "{api}/items/42/blocks" },
+    "blockedDay":   { "href": "{api}/items/42/blocks/{date}", "templated": true }
   }
 }
 ```
@@ -923,8 +937,8 @@ DELETE report._links.item                       → borrar la publicación
 | `GET /my-boats` | `GET /items?host={yo}&status=…` (`yo._links.items`) |
 | `POST /my-boats/{id}/disable` · `/enable` | `PATCH /items/{id} {status}` |
 | `POST /my-boats/{id}/delete` | `DELETE /items/{id}` |
-| `GET /my-boats/{id}/availability` | `GET /items/{id}/availability` + `GET /items/{id}/blocks` + `GET /bookings?item={id}` |
-| `POST /my-boats/{id}/availability/save` | `POST` / `PATCH` / `DELETE /items/{id}/blocks[/{blockId}]` |
+| `GET /my-boats/{id}/availability` | `GET /items/{id}/availability` + `GET /items/{id}/blocks/{date}` + `GET /bookings?item={id}` |
+| `POST /my-boats/{id}/availability/save` | `PUT /items/{id}/blocks/{date}` (el día completo) |
 | `GET /requests` · `/requests/outgoing` · `/requests/incoming` | `GET /bookings?guest={yo}` · `GET /bookings?host={yo}` |
 | `POST /requests/incoming/{b}/accept` · `/reject` | `PATCH /bookings/{b} {status: ACCEPTED \| REJECTED}` |
 | `POST /requests/incoming/{b}/confirm-payment` · `/reject-payment` | `PATCH /bookings/{b} {status: CONFIRMED \| REFUSED, hostMessage}` |
@@ -983,7 +997,7 @@ DELETE report._links.item                       → borrar la publicación
 
 - [ ] Favoritos y suscripciones (relaciones).
 - [ ] `POST/PATCH/DELETE /items` y `/items/{id}/images`.
-- [ ] `/items/{id}/blocks`.
+- [ ] `/items/{id}/blocks` y `/items/{id}/blocks/{date}` (con `replaceSelfBlocks` en el service).
 - [ ] `/bookings` (crear, listar con filtros, transiciones) y `payment-proof`.
 - [ ] `POST /reviews`, `/items/{id}/reports`.
 
@@ -1030,8 +1044,7 @@ Si alguno necesita lógica, falta un método en el service.
 3. ~~**Datos privados en `GET /users/{id}`**~~ **Resuelto en clase:** media type distinto para el usuario pidiéndose a sí mismo (`user-private.v1`) vs. otros (`user.v1`).
    **Queda abierto:** el guest necesita el `paymentAlias` del host una vez aceptada la reserva, y con este esquema no lo ve en el perfil público. Opción: que la reserva lo incluya como dato propio (`hostPaymentAlias`) cuando está `ACCEPTED`.
 4. ~~**Imágenes huérfanas** con `POST /images`.~~ **Resuelto:** las imágenes son sub-recurso del item (§5.4), como en las slides, así que no quedan huérfanas.
-5. **Bloqueos uno por uno vs. por día.** La validación actual (mínimo 2h, separación de 30 min, sin solapamientos) mira el día completo.
-   Con operaciones individuales se valida contra el resto de los bloqueos del día. Descartamos reemplazar el día entero con un `PUT` sobre la colección filtrada: las operaciones sobre colecciones filtradas no se aceptan.
+5. ~~**Bloqueos uno por uno vs. por día.**~~ **Decidido por el grupo:** por día. El día es un recurso con URL propia (`/items/{id}/blocks/{date}`) y se reemplaza con `PUT`, validando el día completo (§5.3). No es un `PUT` sobre una colección filtrada.
 6. **Cambio de contraseña logueado**: ¿alcanza con un Bearer o se pide Basic con la contraseña actual? Un access token robado podría cambiarla.
 7. **Cambio de email**: ¿se vuelve a `verified=false` y se manda mail? Hoy `updateProfile` refresca el principal sin re-verificar.
 8. **Lista vacía**: `200 []` o `204`.
@@ -1041,7 +1054,8 @@ Si alguno necesita lógica, falta un método en el service.
 
 - **Suscripciones (duda 11):** la relación vive del lado del que se suscribe (§5.2).
 - **Denuncias (duda 12):** anidadas en el item (§5.7). A confirmar con la cátedra.
-- **Bloqueos (duda 13), reseñas (duda 14) y disponibilidad (duda 17):** se mantiene lo propuesto.
+- **Bloqueos (duda 13):** por día. `GET`/`PUT`/`DELETE /items/{id}/blocks/{date}` reemplaza todos los bloqueos de una fecha juntos (§5.3).
+- **Reseñas (duda 14) y disponibilidad (duda 17):** se mantiene lo propuesto.
 - **Versiones (duda 16):** se exponen como recurso de solo lectura y la reserva las linkea (§5.3, §7).
 - **Errores de validación (duda 19):** array de `{ message, path }` (§3.5).
 
