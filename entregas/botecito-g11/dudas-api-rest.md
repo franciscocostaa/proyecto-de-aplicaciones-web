@@ -7,7 +7,7 @@
 >
 > **📚 Wiki:** notas que salen de la wiki del curso (correcciones de finales anteriores `[X0n]` y slides `[P02]`). Son **argumentos**, no cierran la duda: lo que valide la cátedra este ciclo manda.
 >
-> Las dudas mantienen su número original. Abiertas (para preguntar): 2, 7, 8, 10, 12, 15 y 18. Al final están las **decididas por el grupo** y las **resueltas en clase**.
+> Las dudas mantienen su número original. Abiertas (para preguntar): 2, 7, 8, 10, 12 y 15. Al final están las **decididas por el grupo** y las **resueltas en clase**.
 
 ---
 
@@ -94,6 +94,7 @@ El flujo del token por mail ya está resuelto (ver **Resueltas en clase**). Qued
 
 ### 12. ⭐ Moderación: resolver una denuncia
 - **Propuesta (postura del grupo) [MNM]:** **denuncias anidadas en el item.** `POST /items/{id}/reports` para denunciar, `DELETE /items/{id}/reports/{reportId}` para desestimar, y `DELETE /items/{id}` (como admin) para eliminar la publicación. El admin lista los items con denuncias pendientes con un filtro (`GET /items?reported=true`). Si se quiere conservar el historial, `PATCH /items/{id}/reports/{reportId}` para marcarla como resuelta en vez de borrarla.
+- **Lo que hay que confirmar:** el dueño borra su propio bote con el mismo `DELETE /items/{id}`. Para el recurso el efecto es igual (deja de existir, y sus denuncias con él, porque son sub-recursos), pero cambian los **efectos colaterales**: si borra un admin, se avisa por mail al dueño y a los denunciantes; si borra el dueño, no. Lo vemos como una regla de negocio del service, como el borrado suave o duro según si tiene reservas (desde afuera, los dos son un borrado). La pregunta es si la cátedra acepta que el mismo `DELETE` dispare mails distintos según quién lo ejecute.
 - **Alternativas:**
   - **[PRO]** Colección propia: desestimar = `DELETE /reports/{id}`; borrar la publicación = `DELETE /items/{id}` como admin.
   - **[RTS, GTG, AMD]** **Agregar un estado al report** (`PENDING` / `DISMISSED` / `ITEM_REMOVED`) y resolverlo con **`PATCH /reports/{id}`**. Los mails quedan disparados por el cambio de estado y no por el rol de quien borra.
@@ -119,16 +120,6 @@ El grupo duda entre estas dos opciones:
 
 > **Respuesta:**
 
-### 18. Publicar un item con imágenes
-El item tiene que existir antes que sus imágenes (`/items/{id}/images`).
-- **Propuesta:** `POST /items` lo crea `INACTIVE` → `POST /items/{id}/images` por cada imagen → `PATCH /items/{id} { "status": "ACTIVE" }`. Activar un item sin imágenes da `409`.
-- **Alternativas:**
-  - **[APU, RYD, YML, AMD]** Un `POST /items` multipart con el JSON y las imágenes juntos.
-  - **[MNM, RTS]** **Subir primero las imágenes a un recurso propio** (`POST /images` → `201` + id) y crear el item ya con sus referencias (`POST /items { …, images: [15, 16] }`), sin el paso inactivo. Es distinto del sub-recurso que muestran las slides, así que conviene preguntar si también se acepta.
-
-- 📚 **Wiki:** las slides modelan las imágenes como sub-colección del recurso (`POST /pets/{id}/images` → `201` + `Location`) [P02]. Eso apoya la propuesta y la alternativa multipart frente a subir a un `/images` global, pero no dice cómo publicar un recurso que necesita imágenes para existir.
-
-> **Respuesta:**
 
 ---
 
@@ -156,6 +147,9 @@ Colección propia: `POST /reviews { booking, target, rating, comment }` y `GET /
 
 ### 17. Disponibilidad calculada → **propuesta**
 Recurso de solo lectura calculado: `GET /items/{id}/availability?from=&to=`.
+
+### 18. Publicar un bote con imágenes → **propuesta, ajustada**
+Wizard de 3 pasos: `POST /items` (datos + disponibilidad) al terminar el paso 2, y el bote nace `INACTIVE`. Sin imágenes es válido (usa el placeholder). Después van las imágenes (`POST /items/{id}/images`) y "Publicar" (`PATCH { status: ACTIVE }`). Después del `201`, la URL pasa a `/publish/{id}/…` con `replace`: volver atrás o refrescar nunca repite el `POST`. Los pasos con id son edición (`PATCH`), y el modo (publicar o editar) lo da la ruta. Detalle en la propuesta, §5.4.
 
 ### 19. Errores de validación → **[MNM]**
 Array con un elemento por campo inválido: `[ { "message": "…", "path": "startTime" } ]`, con `path` solo el nombre del campo.

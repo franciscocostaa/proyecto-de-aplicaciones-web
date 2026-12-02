@@ -543,7 +543,16 @@ Las imágenes pertenecen al item, así que son un **sub-recurso**, igual que `/p
 | `PUT` | `/items/{id}/images` | `image.v1+json` | 👤 | Reemplaza la galería completa con el **orden nuevo**: `[{ "image": "{api}/items/42/images/16" }, { "image": "…/15" }]` → `200`. |
 | `DELETE` | `/items/{id}/images/{imageId}` | — | 👤 | Quita la imagen del item → `204`. |
 
-- **Publicar con imágenes:** `POST /items` crea el item como `INACTIVE` → `POST …/images` por cada imagen → `PATCH /items/{id} { "status": "ACTIVE" }`. El server rechaza activar un item sin imágenes (`409`).
+- **Publicar (wizard de 3 pasos)** *(decidido por el grupo)*. Un bote sin imágenes es válido: usa el placeholder de "sin imagen".
+  1. **Pasos 1 (datos) y 2 (disponibilidad):** se validan en el front y viven en **una sola entrada del historial** (`/publish/new`, avanzando con `replace`).
+  2. **Al terminar el paso 2:** `POST /items` con datos + `availability` → `201`, el bote nace `INACTIVE` y ya es activable. Si falla, el `path` del error decide a qué paso volver: si es de `availability`, al paso 2; si es de otro campo, al paso 1.
+  3. **Después del `201`:** `navigate("/publish/42/availability", { replace: true })` y push a `/publish/42/images`. Así el historial no tiene ninguna pantalla sin id: volver atrás nunca repite el `POST`.
+  4. **Paso 3:** un `POST /items/42/images` por imagen.
+  5. **"Publicar":** `PATCH /items/42 { "status": "ACTIVE" }`.
+  - **Con id, los pasos 1 y 2 son edición:** `GET` + `PATCH /items/42`. Son los mismos componentes que "Editar", y el **modo lo da la ruta**: en `/publish/42/…` el botón final hace "Publicar" (`status: ACTIVE`), y en `/items/42/edit/…` hace "Guardar" sin tocar `status`. No se decide por el `status` del bote, porque un bote pausado también está `INACTIVE`.
+  - **El id sale solo de la URL**, nunca de un estado global: "Publicar bote" siempre lleva a `/publish/new`, que arranca vacío.
+  - **Bookmarks y refresh:** `/publish/new` sin los datos del paso 1 redirige al paso 1. `/publish/42/…` carga el bote; si ya está `ACTIVE` redirige a editar, y si no existe da `404` y si no es suyo `403`, cada uno con su mensaje.
+  - Si el usuario abandona, el borrador queda `INACTIVE` en "mis botes" para retomarlo.
 - **Reordenar con `PUT` a la colección, no con `PATCH` a una imagen** *(indicado en clase)*. Un `PATCH /items/{id}/images/{imageId} { position: 0 }` modifica también la posición de otras imágenes a las que no se le pegó. Por eso el orden se cambia reemplazando la colección entera (`PUT /items/{id}/images`).
 - **Sin imágenes huérfanas:** cada imagen nace colgada de un item.
 - Esto reemplaza el multipart con `galleryOrder: "e:15,n:0"`.
@@ -1056,6 +1065,7 @@ Si alguno necesita lógica, falta un método en el service.
 - **Denuncias (duda 12):** anidadas en el item (§5.7). A confirmar con la cátedra.
 - **Bloqueos (duda 13):** por día. `GET`/`PUT`/`DELETE /items/{id}/blocks/{date}` reemplaza todos los bloqueos de una fecha juntos (§5.3).
 - **Reseñas (duda 14) y disponibilidad (duda 17):** se mantiene lo propuesto.
+- **Publicar con imágenes (duda 18):** `POST` al terminar el paso 2 (bote `INACTIVE`), imágenes después, "Publicar" con `PATCH { status: ACTIVE }`; URL con id y `replace` para que volver atrás no repita el `POST` (§5.4).
 - **Versiones (duda 16):** se exponen como recurso de solo lectura y la reserva las linkea (§5.3, §7).
 - **Errores de validación (duda 19):** array de `{ message, path }` (§3.5).
 

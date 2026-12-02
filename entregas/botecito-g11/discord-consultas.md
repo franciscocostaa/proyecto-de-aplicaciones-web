@@ -6,23 +6,15 @@
 > - **Cada bloque es un mensaje.** Copiá solo lo que está **dentro** del bloque (sin las cuatro comillas de afuera).
 > - Cada mensaje tiene menos de 2000 caracteres (el límite de Discord sin Nitro).
 > - El mensaje 0 va primero. Después conviene mandar cada consulta en un mensaje aparte, o en un hilo por consulta.
-> - Equivalencia con [`dudas-api-rest.md`](dudas-api-rest.md): consulta 1 = duda 7 · 2 = 10 · 3 = 12 · 4 = 15 · 5 = 8 · 6 = 18 · 7 = 2.
-> - Las dudas 11, 13, 14, 16, 17 y 19 no se preguntan: las decidió el grupo.
+> - Equivalencia con [`dudas-api-rest.md`](dudas-api-rest.md): consulta 1 = duda 7 · 2 = 10 · 3 = 12 · 4 = 15 · 5 = 8 · 6 = 2.
+> - Las dudas 11, 13, 14, 16, 17, 18 y 19 no se preguntan: las decidió el grupo.
 
 ---
 
 ## Mensaje 0 — Presentación y contexto
 
 ````markdown
-Hola! Somos el **grupo 11 (paw-2026a-11)**, proyecto **Botecito**: un marketplace de alquiler de embarcaciones por hora (los dueños publican botes con disponibilidad semanal, los usuarios reservan, suben el comprobante de pago, dejan reseñas, y hay favoritos, suscripciones a usuarios y denuncias moderadas por un admin).
-
-Estamos diseñando la migración a API REST con Jersey + SPA (React + Vite). Ya tenemos resuelto con el material de clase y las consultas presenciales: HAL con `_links`, paginación con `Link` + `X-Total-Count`, auth con Basic en cualquier request y tokens en `X-Access-Token` / `X-Refresh-Token`, la URN del usuario como claim del JWT, links que no dependen de quién pregunta, solo links a otras entidades (con proyecciones como `followerCount`), y media type distinto para el usuario pidiéndose a sí mismo.
-
-Nos quedaron algunas dudas de modelado que no encontramos cubiertas en el material. Las mandamos en mensajes separados (una por mensaje) para que sea más fácil responderlas. En todos los ejemplos `{api}` es `/paw-2026a-11/api`.
-
-Repo: https://bitbucket.org/itba/paw-2026a-11 (branch `development`)
-
-Gracias!
+Hola! Somos el **grupo 11 (paw-2026a-11)**, proyecto **Botecito** (alquiler de botes por hora). Estamos diseñando la API REST y nos surgió una duda.
 ````
 
 ---
@@ -30,8 +22,6 @@ Gracias!
 ## Consulta 1 — Raíz de la API y plantillas de URI
 
 ````markdown
-**[Grupo 11 – Botecito] Consulta 1: raíz de la API y plantillas de URI**
-
 Para que la API sea navegable desde un único punto de entrada, pensamos que `GET {api}/` devuelva links a las colecciones. Para que los filtros de búsqueda también sean descubribles, usaríamos plantillas RFC 6570 marcadas como `templated`, como define HAL:
 
 ```json
@@ -56,8 +46,6 @@ En un feedback anterior nos comentaron que las plantillas "en general no las cub
 ## Consulta 2 — Favoritos: crear y borrar la relación
 
 ````markdown
-**[Grupo 11 – Botecito] Consulta 2: favoritos (crear y borrar la relación)**
-
 En la clase validamos que `GET /users/{id}/favourites` tiene que devolver **relaciones** (no botes). Cada relación es así:
 
 ```json
@@ -85,7 +73,7 @@ PUT    {api}/users/7/favourites/42   → 201 (o 204 si ya existía)
 DELETE {api}/users/7/favourites/42   → 204
 ```
 
-¿Cuál es la correcta? Y aparte: para la pantalla de favoritos (con búsqueda y orden sobre los datos del bote), ¿está bien tener también `GET {api}/items?favouritedBy=7` como filtro de la colección de items, o eso sería duplicar?
+¿Cuál es la correcta?
 ````
 
 ---
@@ -93,8 +81,6 @@ DELETE {api}/users/7/favourites/42   → 204
 ## Consulta 3 — Moderación: resolver una denuncia
 
 ````markdown
-**[Grupo 11 – Botecito] Consulta 3: denuncias (dónde viven y cómo se resuelven)**
-
 Los usuarios denuncian publicaciones. Un admin puede:
 - **Desestimar** una denuncia: se borra y se avisa por mail al que denunció.
 - **Eliminar la publicación denunciada:** se borra el bote y todas sus denuncias, y se avisa por mail al dueño y a los denunciantes.
@@ -108,11 +94,17 @@ DELETE {api}/items/42                                                           
 GET    {api}/items?reported=true                                                   → panel de moderación: botes con denuncias pendientes
 ```
 
-Dudas sobre esta opción:
-1. ¿Está bien que `DELETE {api}/items/42` tenga efectos distintos (mails, borrar las denuncias) según lo haga el dueño o un admin?
-2. ¿O conviene que la denuncia tenga un estado y se resuelva con `PATCH {api}/items/42/reports/5 { "status": "DISMISSED" | "ITEM_REMOVED" }`?
+Las denuncias son sub-recursos del bote: al borrarlo, desaparecen con él (como sus imágenes).
 
-La otra opción que evaluamos era una colección propia (`{api}/reports/5`), con las mismas acciones.
+Nuestra duda: el **dueño** también puede borrar su propio bote con el mismo `DELETE {api}/items/42`. Para el recurso, el efecto es igual en los dos casos: el bote deja de existir. Lo que cambia son los **efectos colaterales** que dispara el server:
+- si lo borra un **admin**, se avisa por mail al dueño y a los denunciantes;
+- si lo borra el **dueño**, no se manda ningún mail.
+
+Lo vemos como una regla de negocio del service, que no cambia la semántica del `DELETE`. (Igual que el borrado suave o duro que hacemos según si el bote tiene reservas: desde afuera, ambos son un borrado.)
+
+¿Es correcto que el mismo `DELETE` dispare mails distintos según quién lo ejecute? ¿O prefieren que la denuncia tenga un estado y se resuelva con `PATCH {api}/items/42/reports/5 { "status": "ITEM_REMOVED" }`?
+
+Esa alternativa no nos convence: con un estado, todas las denuncias quedan en la base, y queremos que las resueltas desaparezcan.
 ````
 
 ---
@@ -120,8 +112,6 @@ La otra opción que evaluamos era una colección propia (`{api}/reports/5`), con
 ## Consulta 4 — Comprobante de pago
 
 ````markdown
-**[Grupo 11 – Botecito] Consulta 4: comprobante de pago (¿sub-recurso o atributo?)**
-
 Cuando una reserva está `ACCEPTED`, el huésped sube un comprobante de pago (imagen JPEG/PNG) y un mensaje opcional. Eso pasa la reserva a `PAID`. Hay un único comprobante por reserva (si lo sube de nuevo, se reemplaza). Dudamos entre dos opciones:
 
 **Opción A:** sub-recurso 1 a 1 de la reserva
@@ -145,8 +135,6 @@ PATCH {api}/bookings/99       { "paymentProof": "{api}/images/80", "guestPayment
 ## Consulta 5 — Media types
 
 ````markdown
-**[Grupo 11 – Botecito] Consulta 5: media types**
-
 Usamos `application/vnd.botecito.<entidad>.v1+json` (por ejemplo, `vnd.botecito.item.v1+json`) y en clase validamos tener uno distinto para el usuario pidiéndose a sí mismo (`user-private.v1+json`). Nos quedan estas dudas:
 
 1. **Colecciones:** ¿usan el mismo media type que la entidad (el body es un array de items) o uno propio (`vnd.botecito.item-list.v1+json`)?
@@ -157,37 +145,9 @@ Usamos `application/vnd.botecito.<entidad>.v1+json` (por ejemplo, `vnd.botecito.
 
 ---
 
-## Consulta 6 — Publicar un bote con imágenes
+## Consulta 6 — Cambiar la contraseña estando logueado
 
 ````markdown
-**[Grupo 11 – Botecito] Consulta 6: publicar un bote con sus imágenes**
-
-Siguiendo el ejemplo de `/pets/{id}/images` de clase, las imágenes son un sub-recurso del bote, y la galería se reordena con `PUT {api}/items/42/images`. Un bote necesita al menos una imagen para estar publicado, pero las imágenes solo se pueden crear con el bote ya existente.
-
-**Opción A (la que proponemos):**
-```http
-POST  {api}/items                       { ...datos del bote... }   → 201, el bote se crea INACTIVE
-POST  {api}/items/42/images             (image/jpeg)                → 201, una vez por imagen
-PATCH {api}/items/42                    { "status": "ACTIVE" }      → 200 (409 si no tiene imágenes)
-```
-
-**Opción B:** un único `POST {api}/items` multipart, con el JSON y las imágenes juntos.
-
-**Opción C:** subir primero las imágenes a un recurso propio (`POST {api}/images` → 201 + id) y crear el bote ya con sus referencias:
-```json
-{ "title": "...", "images": ["{api}/images/15", "{api}/images/16"] }
-```
-
-¿Cuál conviene?
-````
-
----
-
-## Consulta 7 — Cambiar la contraseña estando logueado
-
-````markdown
-**[Grupo 11 – Botecito] Consulta 7: cambiar la contraseña estando logueado**
-
 Para recuperar la contraseña seguimos el flujo visto en clase: Basic `email:token` con el token del mail (de un solo uso, login completo) y después `PATCH {api}/users/7 { "password": "..." }`.
 
 Para el usuario **ya logueado** que quiere cambiar su contraseña, la duda es si alcanza con el Bearer:
